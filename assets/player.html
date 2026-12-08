@@ -1,0 +1,1565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Claude Wrapped 2026</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0b0b;color:#f5f0e8;font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#c{-webkit-touch-callout:none;touch-action:none;height:100%;max-height:100vh;max-width:100vw;aspect-ratio:9/16;image-rendering:pixelated;image-rendering:crisp-edges;display:block;cursor:pointer}
+#hud{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:5}
+body.show #hud{opacity:1;pointer-events:auto}
+body.held #hud,body.held #keys{opacity:0!important;pointer-events:none}
+body.rec #hud,body.render #hud{display:none}
+#hud button{font:inherit;color:#f5f0e8;background:rgba(17,17,17,.82);border:1px solid #444;border-radius:6px;padding:7px 10px;cursor:pointer}
+#hud button:hover{border-color:#ccec74;color:#ccec74}
+#keys{position:fixed;top:10px;left:50%;transform:translateX(-50%);font-size:11px;color:#8a8a8a;opacity:0;transition:opacity .25s;white-space:nowrap;pointer-events:none}
+body.show #keys{opacity:1}
+@media (max-width:600px){#keys{display:none}#hud button{padding:6px 8px}}
+body.rec #keys,body.render #keys{display:none}
+#msg{position:fixed;top:34px;left:50%;transform:translateX(-50%);background:#ccec74;color:#111;padding:6px 10px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+#msg.on{opacity:1}
+#opts{position:fixed;inset:0;background:rgba(0,0,0,.78);display:none;align-items:center;justify-content:center;z-index:10}
+#opts.on{display:flex}
+#opts .box{background:#151515;border:1px solid #333;border-radius:10px;padding:14px 16px;width:min(360px,92vw);max-height:88vh;overflow:auto}
+#opts h3{margin:0 0 8px;font-size:14px;color:#ccec74;font-weight:500}
+#opts .row{display:flex;align-items:center;gap:8px;padding:3px 0}
+#opts .row em{margin-left:auto;color:#777;font-style:normal}
+#opts .btns{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
+#opts button,#opts select{font:inherit;color:#f5f0e8;background:#222;border:1px solid #444;border-radius:6px;padding:6px 10px;cursor:pointer}
+#opts #o-apply{background:#ccec74;color:#111;border-color:#ccec74}
+#o-total{color:#8a8a8a;margin-left:auto}
+hr{border:0;border-top:1px solid #2a2a2a;margin:10px 0}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" aria-label="Claude Wrapped animated story"></canvas></div>
+<div id="keys">tap → · hold to pause · space pause · m music · s save image · r record · o options</div>
+<div id="msg"></div>
+<div id="hud"><button id="b-play">pause</button><button id="b-music">music off</button><button id="b-save">save png</button><button id="b-rec">record video</button><button id="b-opts">options</button></div>
+<div id="opts"><div class="box">
+<h3>Slides</h3>
+<div class="btns"><button id="o-all">Everything</button><button id="o-reel">Reel cut</button><span id="o-total"></span></div>
+<div id="o-list"></div>
+<hr>
+<h3>Look</h3>
+<label class="row"><input type="checkbox" id="o-bars"><span>Story progress bars</span></label>
+<label class="row"><input type="checkbox" id="o-grain"><span>Film grain</span></label>
+<label class="row"><input type="checkbox" id="o-crt"><span>CRT scanlines</span></label>
+<label class="row"><span>Speed</span><select id="o-speed"><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label>
+<hr>
+<div class="btns"><button id="o-apply">Apply and restart</button><button id="o-close">Close</button></div>
+<p id="o-note" style="color:#777;margin:8px 0 0">Record video plays the story once in real time and downloads it (MP4 in Chrome and Safari). Turn music on first if you want the chiptune in the file.</p>
+</div></div>
+<script>
+const FONTS={"D":{"h":9,"base":7,"cap":7,"capTop":1,"g":{" ":[8,0,0,0,0,0,0,0,0,0],"!":[8,0,28,28,28,12,12,0,12,0],"\"":[8,0,54,54,54,0,0,0,0,0],"#":[8,0,54,127,54,54,54,127,54,0],"$":[8,0,8,62,11,62,104,63,8,0],"%":[8,0,70,37,19,8,100,82,49,0],"&":[8,0,14,27,27,14,91,51,126,0],"'":[8,0,12,12,12,0,0,0,0,0],"(":[8,0,48,24,12,12,12,24,48,0],")":[8,0,6,12,24,24,24,12,6,0],"*":[8,0,0,54,28,127,28,54,0,0],"+":[8,0,0,24,24,126,24,24,0,0],",":[8,0,0,0,0,0,0,12,12,6],"-":[8,0,0,0,0,126,0,0,0,0],".":[8,0,0,0,0,0,0,12,12,0],"/":[8,0,64,32,16,8,4,2,1,0],"0":[8,0,28,50,99,99,99,38,28,0],"1":[8,0,24,28,24,24,24,24,126,0],"2":[8,0,62,99,112,60,30,7,127,0],"3":[8,0,126,48,24,60,96,99,62,0],"4":[8,0,56,60,54,51,127,48,48,0],"5":[8,0,63,3,63,96,96,99,62,0],"6":[8,0,60,6,3,63,99,99,62,0],"7":[8,0,127,99,48,24,12,12,12,0],"8":[8,0,30,35,39,30,121,97,62,0],"9":[8,0,62,99,99,126,96,48,30,0],":":[8,0,0,12,12,0,12,12,0,0],";":[8,0,0,12,12,0,12,12,6,0],"<":[8,0,48,24,12,6,12,24,48,0],"=":[8,0,0,0,127,0,127,0,0,0],">":[8,0,6,12,24,48,24,12,6,0],"?":[8,0,62,127,99,48,28,0,28,0],"@":[8,0,62,65,93,85,125,1,62,0],"A":[8,0,28,54,99,99,127,99,99,0],"B":[8,0,63,99,99,63,99,99,63,0],"C":[8,0,60,102,3,3,3,102,60,0],"D":[8,0,31,51,99,99,99,51,31,0],"E":[8,0,127,3,3,63,3,3,127,0],"F":[8,0,127,3,3,63,3,3,3,0],"G":[8,0,124,6,3,115,99,102,124,0],"H":[8,0,99,99,99,127,99,99,99,0],"I":[8,0,126,24,24,24,24,24,126,0],"J":[8,0,96,96,96,96,96,99,62,0],"K":[8,0,99,51,27,15,31,59,115,0],"L":[8,0,6,6,6,6,6,6,126,0],"M":[8,0,99,119,127,107,107,99,99,0],"N":[8,0,99,103,111,123,115,99,99,0],"O":[8,0,62,99,99,99,99,99,62,0],"P":[8,0,63,99,99,99,63,3,3,0],"Q":[8,0,62,99,99,99,123,51,94,0],"R":[8,0,63,99,99,115,31,59,115,0],"S":[8,0,62,99,3,62,96,99,62,0],"T":[8,0,126,24,24,24,24,24,24,0],"U":[8,0,99,99,99,99,99,99,62,0],"V":[8,0,99,99,99,119,62,28,8,0],"W":[8,0,107,107,107,107,127,119,34,0],"X":[8,0,99,99,54,28,54,99,99,0],"Y":[8,0,102,102,102,60,24,24,24,0],"Z":[8,0,127,112,56,28,14,7,127,0],"[":[8,0,60,12,12,12,12,12,60,0],"\\":[8,0,1,2,4,8,16,32,64,0],"]":[8,0,30,24,24,24,24,24,30,0],"^":[8,0,28,54,0,0,0,0,0,0],"_":[8,0,0,0,0,0,0,0,0,127],"`":[8,0,8,16,0,0,0,0,0,0],"a":[8,0,0,0,62,96,126,99,126,0],"b":[8,0,3,3,63,99,99,99,62,0],"c":[8,0,0,0,126,3,3,3,126,0],"d":[8,0,96,96,126,99,99,99,126,0],"e":[8,0,0,0,62,99,127,3,62,0],"f":[8,0,112,24,126,24,24,24,24,0],"g":[8,0,0,0,126,99,99,126,96,62],"h":[8,0,3,3,63,99,99,99,99,0],"i":[8,0,24,0,28,24,24,24,126,0],"j":[8,0,48,0,56,48,48,48,48,30],"k":[8,0,3,3,99,51,31,51,99,0],"l":[8,0,28,24,24,24,24,24,126,0],"m":[8,0,0,0,63,109,109,109,109,0],"n":[8,0,0,0,63,99,99,99,99,0],"o":[8,0,0,0,62,99,99,99,62,0],"p":[8,0,0,0,63,99,99,63,3,3],"q":[8,0,0,0,126,99,99,126,96,96],"r":[8,0,0,0,118,14,6,6,6,0],"s":[8,0,0,0,62,3,62,96,63,0],"t":[8,0,24,24,126,24,24,24,24,0],"u":[8,0,0,0,99,99,99,99,126,0],"v":[8,0,0,0,102,102,102,60,24,0],"w":[8,0,0,0,107,107,107,107,54,0],"x":[8,0,0,0,99,54,28,54,99,0],"y":[8,0,0,0,99,99,99,126,96,62],"z":[8,0,0,0,127,56,28,14,127,0],"{":[8,0,48,24,24,12,24,24,48,0],"|":[8,0,24,24,24,24,24,24,24,0],"}":[8,0,6,12,12,24,12,12,6,0],"~":[8,0,0,0,14,93,56,0,0,0],"\u00b7":[8,0,0,0,0,12,12,0,0,0],"\u2022":[8,0,0,0,24,60,60,24,0,0],"\u00d7":[8,0,0,34,20,8,20,34,0,0],"\u2014":[8,0,0,0,0,255,0,0,0,0],"\u2019":[8,0,24,24,12,0,0,0,0,0],"\u2026":[8,0,0,0,0,0,0,73,73,0],"\u00e9":[8,16,0,8,62,99,127,3,62,0],"\u00f1":[8,0,44,26,63,99,99,99,99,0],"\u00fc":[8,0,54,0,99,99,99,99,126,0],"\u00b0":[8,0,8,20,8,0,0,0,0,0]}},"S":{"h":9,"base":7,"cap":5,"capTop":3,"g":{" ":[4,0,0,0,0,0,0,0,0,0],"!":[3,0,0,0,1,1,1,0,1,0],"\"":[5,0,0,0,5,5,0,0,0,0],"#":[7,0,0,0,10,31,10,31,10,0],"$":[6,0,0,4,14,1,6,8,7,2],"%":[7,0,0,0,11,11,4,26,26,0],"&":[6,0,0,4,14,1,6,1,14,4],"'":[3,0,0,0,1,1,0,0,0,0],"(":[4,0,0,0,2,1,1,1,2,0],")":[4,0,0,0,1,2,2,2,1,0],"*":[7,0,0,0,4,21,14,21,4,0],"+":[7,0,0,0,4,4,31,4,4,0],",":[4,0,0,0,0,0,0,0,2,1],"-":[5,0,0,0,0,0,7,0,0,0],".":[3,0,0,0,0,0,0,0,1,0],"/":[5,0,0,0,4,4,2,1,1,0],"0":[6,0,0,0,6,9,9,9,6,0],"1":[5,0,0,0,3,2,2,2,7,0],"2":[6,0,0,0,7,8,6,1,15,0],"3":[6,0,0,0,7,8,6,8,7,0],"4":[6,0,0,0,5,5,15,4,4,0],"5":[6,0,0,0,15,1,7,8,7,0],"6":[6,0,0,0,6,1,7,9,6,0],"7":[6,0,0,0,15,8,4,2,2,0],"8":[6,0,0,0,6,9,6,9,6,0],"9":[6,0,0,0,6,9,14,8,6,0],":":[3,0,0,0,0,1,0,1,0,0],";":[4,0,0,0,0,2,0,2,1,0],"<":[5,0,0,0,4,2,1,2,4,0],"=":[5,0,0,0,0,7,0,7,0,0],">":[5,0,0,0,1,2,4,2,1,0],"?":[6,0,0,0,7,8,6,0,2,0],"@":[7,0,0,0,14,21,13,1,14,0],"A":[6,0,0,0,6,9,15,9,9,0],"B":[6,0,0,0,7,9,15,9,7,0],"C":[6,0,0,0,6,9,1,9,6,0],"D":[6,0,0,0,7,9,9,9,7,0],"E":[5,0,0,0,7,1,7,1,7,0],"F":[5,0,0,0,7,1,7,1,1,0],"G":[6,0,0,0,14,1,13,9,6,0],"H":[6,0,0,0,9,9,15,9,9,0],"I":[3,0,0,0,1,1,1,1,1,0],"J":[6,0,0,0,8,8,8,9,6,0],"K":[6,0,0,0,9,5,3,5,9,0],"L":[5,0,0,0,1,1,1,1,7,0],"M":[7,0,0,0,17,27,21,17,17,0],"N":[7,0,0,0,17,19,21,25,17,0],"O":[6,0,0,0,6,9,9,9,6,0],"P":[6,0,0,0,7,9,7,1,1,0],"Q":[6,0,0,0,6,9,9,9,6,8],"R":[6,0,0,0,7,9,7,5,9,0],"S":[6,0,0,0,14,1,6,8,7,0],"T":[5,0,0,0,7,2,2,2,2,0],"U":[6,0,0,0,9,9,9,9,6,0],"V":[7,0,0,0,17,17,10,10,4,0],"W":[7,0,0,0,17,21,21,21,10,0],"X":[7,0,0,0,17,10,4,10,17,0],"Y":[7,0,0,0,17,10,4,4,4,0],"Z":[5,0,0,0,7,4,2,1,7,0],"[":[4,0,0,0,3,1,1,1,3,0],"\\":[5,0,0,0,1,1,2,4,4,0],"]":[4,0,0,0,3,2,2,2,3,0],"^":[5,0,0,2,5,0,0,0,0,0],"_":[6,0,0,0,0,0,0,0,0,15],"`":[4,1,2,0,0,0,0,0,0,0],"a":[6,0,0,0,6,9,15,9,9,0],"b":[6,0,0,0,7,9,15,9,7,0],"c":[6,0,0,0,6,9,1,9,6,0],"d":[6,0,0,0,7,9,9,9,7,0],"e":[5,0,0,0,7,1,7,1,7,0],"f":[5,0,0,0,7,1,7,1,1,0],"g":[6,0,0,0,14,1,13,9,6,0],"h":[6,0,0,0,9,9,15,9,9,0],"i":[3,0,0,0,1,1,1,1,1,0],"j":[6,0,0,0,8,8,8,9,6,0],"k":[6,0,0,0,9,5,3,5,9,0],"l":[5,0,0,0,1,1,1,1,7,0],"m":[7,0,0,0,17,27,21,17,17,0],"n":[7,0,0,0,17,19,21,25,17,0],"o":[6,0,0,0,6,9,9,9,6,0],"p":[6,0,0,0,7,9,7,1,1,0],"q":[6,0,0,0,6,9,9,9,6,8],"r":[6,0,0,0,7,9,7,5,9,0],"s":[6,0,0,0,14,1,6,8,7,0],"t":[5,0,0,0,7,2,2,2,2,0],"u":[6,0,0,0,9,9,9,9,6,0],"v":[7,0,0,0,17,17,10,10,4,0],"w":[7,0,0,0,17,21,21,21,10,0],"x":[7,0,0,0,17,10,4,10,17,0],"y":[7,0,0,0,17,10,4,4,4,0],"z":[5,0,0,0,7,4,2,1,7,0],"{":[5,0,0,0,6,2,1,2,6,0],"|":[3,0,0,1,1,1,1,1,1,1],"}":[5,0,0,0,3,2,4,2,3,0],"~":[6,0,0,0,10,5,0,0,0,0],"\u00b7":[3,0,0,0,0,0,1,0,0,0],"\u2022":[3,0,0,0,0,0,1,0,0,0],"\u00d7":[5,0,0,0,0,5,2,5,0,0],"\u2014":[8,0,0,0,0,0,63,0,0,0],"\u2019":[3,0,0,0,1,1,0,0,0,0],"\u2026":[7,0,0,0,0,0,0,0,21,0],"\u00e9":[5,4,2,0,7,1,7,1,7,0],"\u00f1":[7,20,10,0,17,19,21,25,17,0],"\u00fc":[6,0,9,0,9,9,9,9,6,0],"\u00b0":[5,0,0,0,2,5,2,0,0,0]}},"T":{"h":17,"base":14,"cap":11,"capTop":4,"g":{" ":[6,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"!":[3,0,0,0,0,6,6,6,6,6,6,6,6,0,6,6,0,0],"\"":[6,0,0,0,0,54,54,54,0,0,0,0,0,0,0,0,0,0],"#":[13,0,0,0,0,3168,3168,8184,1584,1584,1848,792,792,2046,204,204,0,0],"$":[9,0,0,16,124,254,214,22,126,124,208,208,214,254,124,16,0,0],"%":[13,0,0,0,0,2056,3100,1590,796,200,1120,1056,2576,6936,3596,1028,0,0],"&":[12,0,0,0,0,124,126,102,102,124,1662,1638,390,390,2046,3708,0,0],"'":[3,0,0,0,0,6,6,6,0,0,0,0,0,0,0,0,0,0],"(":[5,0,0,0,0,24,12,6,6,6,6,6,6,6,6,6,12,24],")":[5,0,0,0,0,6,12,24,24,24,24,24,24,24,24,24,12,6],"*":[6,0,0,0,0,8,42,8,20,0,0,0,0,0,0,0,0,0],"+":[8,0,0,0,0,0,0,24,24,24,126,126,24,24,0,0,0,0],",":[3,0,0,0,0,0,0,0,0,0,0,0,0,0,6,6,4,2],"-":[8,0,0,0,0,0,0,0,0,126,126,0,0,0,0,0,0,0],".":[3,0,0,0,0,0,0,0,0,0,0,0,0,0,6,6,0,0],"/":[6,0,0,0,0,48,48,48,24,24,24,28,12,12,12,6,6,6],"0":[8,0,0,0,0,124,126,102,102,102,102,102,102,102,126,124,0,0],"1":[4,0,0,0,0,7,7,6,6,6,6,6,6,6,6,6,0,0],"2":[9,0,0,0,0,124,254,198,224,112,56,28,12,14,254,254,0,0],"3":[9,0,0,0,0,124,254,198,192,120,120,64,192,198,254,124,0,0],"4":[8,0,0,0,0,96,112,120,108,102,102,102,126,126,96,96,0,0],"5":[8,0,0,0,0,126,126,6,6,126,126,96,96,102,126,124,0,0],"6":[9,0,0,0,0,124,254,198,6,126,126,198,198,198,254,124,0,0],"7":[8,0,0,0,0,126,126,96,96,96,112,56,56,24,24,24,0,0],"8":[9,0,0,0,0,124,254,198,198,124,124,198,198,198,254,124,0,0],"9":[9,0,0,0,0,124,254,198,198,254,252,192,192,198,254,124,0,0],":":[3,0,0,0,0,0,0,6,6,0,0,0,0,0,6,6,0,0],";":[3,0,0,0,0,0,0,6,6,0,0,0,0,0,6,6,4,2],"<":[10,0,0,0,0,0,448,496,124,30,14,14,28,112,496,448,0,0],"=":[8,0,0,0,0,0,0,0,126,126,0,0,126,126,0,0,0,0],">":[10,0,0,0,0,0,14,62,248,480,448,448,224,56,62,14,0,0],"?":[8,0,0,0,0,124,126,102,112,120,24,24,0,0,24,24,0,0],"@":[13,0,0,0,0,2040,4092,7694,6630,6646,6582,6582,2406,3686,14,2044,504,0],"A":[9,0,0,0,0,16,56,124,238,198,198,198,254,254,198,198,0,0],"B":[9,0,0,0,0,126,254,198,198,126,126,198,198,198,254,126,0,0],"C":[9,0,0,0,0,124,254,206,6,6,6,6,6,206,254,124,0,0],"D":[9,0,0,0,0,126,254,230,198,198,198,198,198,230,254,126,0,0],"E":[8,0,0,0,0,254,254,6,6,126,126,6,6,6,254,254,0,0],"F":[8,0,0,0,0,254,254,6,6,126,126,6,6,6,6,6,0,0],"G":[9,0,0,0,0,124,254,206,6,246,246,198,198,206,254,124,0,0],"H":[9,0,0,0,0,198,198,198,198,254,254,198,198,198,198,198,0,0],"I":[3,0,0,0,0,6,6,6,6,6,6,6,6,6,6,6,0,0],"J":[8,0,0,0,0,96,96,96,96,96,96,96,96,118,126,124,0,0],"K":[8,0,0,0,0,102,102,102,54,30,30,54,102,102,102,102,0,0],"L":[6,0,0,0,0,6,6,6,6,6,6,6,6,6,126,126,0,0],"M":[11,0,0,0,0,1542,1934,2014,2046,1654,1574,1542,1542,1542,1542,1542,0,0],"N":[10,0,0,0,0,782,782,798,798,798,822,822,998,998,998,966,0,0],"O":[9,0,0,0,0,124,254,238,198,198,198,198,198,238,254,124,0,0],"P":[9,0,0,0,0,126,254,198,198,198,254,126,6,6,6,6,0,0],"Q":[9,0,0,0,0,124,254,238,134,134,134,134,134,238,254,124,240,224],"R":[9,0,0,0,0,126,254,198,198,198,126,126,198,198,198,198,0,0],"S":[9,0,0,0,0,124,254,198,6,126,124,192,192,198,254,124,0,0],"T":[8,0,0,0,0,126,126,24,24,24,24,24,24,24,24,24,0,0],"U":[9,0,0,0,0,198,198,198,198,198,198,198,198,238,254,124,0,0],"V":[9,0,0,0,0,198,198,198,198,198,198,198,238,124,56,16,0,0],"W":[12,0,0,0,0,3174,3174,3174,3174,3174,3174,3174,3174,4094,1820,520,0,0],"X":[9,0,0,0,0,198,198,238,124,56,124,108,198,198,198,198,0,0],"Y":[10,0,0,0,0,774,774,774,774,974,204,252,48,48,48,48,0,0],"Z":[10,0,0,0,0,510,510,448,224,112,56,28,12,14,510,510,0,0],"[":[5,0,0,0,0,30,6,6,6,6,6,6,6,6,6,6,30,0],"\\":[6,0,0,0,0,6,6,6,12,12,12,28,24,24,24,48,48,48],"]":[5,0,0,0,0,15,12,12,12,12,12,12,12,12,12,12,15,0],"^":[9,0,0,0,0,0,56,124,238,198,0,0,0,0,0,0,0,0],"_":[9,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,510,510],"`":[3,0,0,2,6,12,0,0,0,0,0,0,0,0,0,0,0,0],"a":[9,0,0,0,0,0,0,124,254,192,252,252,198,198,254,220,0,0],"b":[9,0,0,0,0,6,6,118,254,198,198,198,198,198,254,126,0,0],"c":[9,0,0,0,0,0,0,124,254,198,6,6,6,198,254,124,0,0],"d":[9,0,0,0,0,192,192,252,254,198,198,198,198,198,254,220,0,0],"e":[9,0,0,0,0,0,0,124,254,198,254,254,6,6,254,124,0,0],"f":[6,0,0,0,0,56,60,12,62,62,12,12,12,12,12,12,0,0],"g":[9,0,0,0,0,0,0,252,254,198,198,198,254,220,192,192,254,124],"h":[9,0,0,0,0,6,6,118,254,198,198,198,198,198,198,198,0,0],"i":[3,0,0,0,0,6,6,0,6,6,6,6,6,6,6,6,0,0],"j":[4,0,0,0,0,12,12,0,12,12,12,12,12,12,12,12,14,6],"k":[8,0,0,0,0,6,6,102,102,54,30,54,38,102,102,102,0,0],"l":[3,0,0,0,0,6,6,6,6,6,6,6,6,6,6,6,0,0],"m":[12,0,0,0,0,0,0,1590,4094,3174,3174,3174,3174,3174,3174,3174,0,0],"n":[9,0,0,0,0,0,0,118,254,198,198,198,198,198,198,198,0,0],"o":[9,0,0,0,0,0,0,124,254,198,198,198,198,198,254,124,0,0],"p":[9,0,0,0,0,0,0,118,254,198,198,198,198,198,254,126,6,6],"q":[9,0,0,0,0,0,0,252,254,198,198,198,198,198,254,220,192,192],"r":[8,0,0,0,0,0,0,54,126,46,6,6,6,6,6,6,0,0],"s":[8,0,0,0,0,0,0,124,126,6,126,124,96,96,126,124,0,0],"t":[6,0,0,0,0,8,12,12,62,62,12,12,12,12,60,56,0,0],"u":[9,0,0,0,0,0,0,198,198,198,198,198,198,198,254,220,0,0],"v":[9,0,0,0,0,0,0,198,198,198,198,198,108,124,56,16,0,0],"w":[12,0,0,0,0,0,0,3174,3174,3174,3174,3174,3174,3694,2044,792,0,0],"x":[9,0,0,0,0,0,0,198,238,124,56,124,108,198,198,198,0,0],"y":[8,0,0,0,0,0,0,102,102,102,102,102,108,124,56,28,14,6],"z":[9,0,0,0,0,0,0,254,254,224,112,112,56,28,254,254,0,0],"{":[5,0,0,0,0,24,12,12,12,12,6,6,12,12,12,12,12,24],"|":[3,0,0,0,0,6,6,6,6,6,6,6,6,6,6,6,6,6],"}":[5,0,0,0,0,6,12,12,12,12,24,24,12,12,12,12,12,6],"~":[9,0,0,0,0,0,0,0,0,156,254,254,114,0,0,0,0,0],"\u00b7":[3,0,0,0,0,0,0,0,0,6,6,0,0,0,0,0,0,0],"\u2022":[4,0,0,0,0,0,0,0,14,14,14,0,0,0,0,0,0,0],"\u00d7":[9,0,0,0,0,0,0,68,238,124,56,124,238,68,0,0,0,0],"\u2014":[12,0,0,0,0,0,0,0,0,4094,4094,0,0,0,0,0,0,0],"\u2019":[3,0,0,0,0,6,6,4,2,0,0,0,0,0,0,0,0,0],"\u2026":[10,0,0,0,0,0,0,0,0,0,0,0,0,0,438,438,0,0],"\u00e9":[9,0,0,32,48,24,0,124,254,198,254,254,6,6,254,124,0,0],"\u00f1":[9,8,8,92,116,32,0,118,254,198,198,198,198,198,198,198,0,0],"\u00fc":[9,0,0,0,108,108,0,198,198,198,198,198,198,198,254,220,0,0],"\u00b0":[8,0,24,24,100,102,102,124,24,0,0,0,0,0,0,0,0,0]}}};
+
+const LAND_B64="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAX/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA///f///8YAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//z/////gAAAWAAIoAAAfAAAAAAAAAAAAAAAAAOT/8f////8AAAPwAAAAAAAAcAAAAAAAAAAAAAADgAMfwf////+AAADAAAAAAAAAOAAAAAAAAAAAAAAE/jrjgAP///+AAAAAAAAHgAAf/8AAfAAAAAAAAAAdAAncAAD///+AAAAAAAA4AAH//4AAAAAAAAAAAAAf+x+/4AB///4AAAAAAABgDC/////wDAAAAAAEAAAJ/4M//gB///4AAAAAAABwHf/////7//AAAAB//wPof8+Hv4B///wAAAA/8AADHf////////+G8wH/////243vF8Af/8AAAAD//xn//v////////////B////////+B/g//gAAAAP//5///////////////PH////////8P9Af8AH4AAP7+H///////////////AA////////NA+AP4ADgAA/3////////////////+AD///////8APMAHwAAAAD/P////////////////8AD///////4APwADgAAAAH/P//////////////w/gAA/QH////4APzAAAAAAAD/D////////////+VhgAAAHAB////8AP/gAAAAAMAOD////////////4AHgAAAYAA/////wH/gAAAAAOBuP////////////wAPgAAAAAAX////+f/4AAAAA2Ax/////////////gAPAAAAAAAH////+f/+AAAAB3n//////////////8AOAAAAAAAB/////f/+AAAABnn///////////////AIAAAAAAAB//////9yAAAAAEf//////////////9AAAAAAAAAAf/////+HAAAAAH///////////////8AAAAAAAAAAf/////+BgAAAAD///////////////4AAAAAAAAAAf//////wAAAAAB///zf//////////yAAAAAAAAAAf/////zAAAAAAB/z/gP//////////jAAAAAAAAAAf/////gAAAAAA/wc/gH/////////+DAAAAAAAAAAf/////AAAAAAA/wGfnn/////////4AAAAAAAAAAAf////+AAAAAAA/ACZ//////////3gGAAAAAAAAAAP////8AAAAAAA/AAM//////////hwEAAAAAAAAAAP////4AAAAAAAcPkAf/////////4wcAAAAAAAAAAH////4AAAAAAAN/wAA/////////wz8AAAAAAAAAAB////wAAAAAAAf/gAB/////////4PgAAAAAAAAAAA////AAAAAAAA//8cB/////////4EAAAAAAAAAAAA////AAAAAAAB///f//////////4AAAAAAAAAAAAAf/5BAAAAAAAB//////z///////4AAAAAAAAAAAAAL/gBgAAAAAAH//////5///////4AAAAAAAAAAAAAF/gBgAAAAAAP////+/4P//////wAAAAAAAAAAAAAE/gAAAAAAAAP/////f+wH/////gAAAAAAAAAAAAAAfgAAAAAAAAf/////P/4D/////IAAAAAAAAAAAAAAPgA4AAAAAAf/////v/8D//f/4AAAAAAAAAAAAAAAPwwMAAAAAAf/////n/4A/8P+QAAAAAAAAAAAAAAAPxwBwAAAAAf/////n/wAfwP+wAAAAAAAAAAAAAAAB/gAAAAAAAf/////z/gAfgH+AMAAAAAAAAAAAAAAAX8AAAAAAAf/////z+AAfAB/AIAAAAAAAAAAAAAAAB+AAAAAAAf/////94AAeAB/gIAAAAAAAAAAAAAAAAMAAAAAAAf//////AAAPAA/gIAAAAAAAAAAAAAAAAEDwAAAAAf/////+MAAOAAngFAAAAAAAAAAAAAAAAGH/gAAAAH//////8AAGABCACAAAAAAAAAAAAAAAABv/wAAAAH//////8AAFAAgADAAAAAAAAAAAAAAAAAP/4AAAAD//////4AABgAwABAAAAAAAAAAAAAAAAAP//gAAAA/H////wAAAACYBgAAAAAAAAAAAAAAAAAP//wAAAAAA////wAAAADYDgAAAAAAAAAAAAAAAAAP//wAAAAAA////gAAAAB4PgAAAAAAAAAAAAAAAAAf//4AAAAAA///+AAAAAA4/gQAAAAAAAAAAAAAAAA///+AAAAAA///8AAAAAAYfEGAAAAAAAAAAAAAAAA////gAAAAA///4AAAAAAcfYDYAAAAAAAAAAAAAAA////8AAAAAf//4AAAAAAOCcD/AAAAAAAAAAAAAAA/////AAAAAP//wAAAAAAGAAAfiAAAAAAAAAAAAAA/////gAAAAP//wAAAAAAD4AAPwAAAAAAAAAAAAAAf////gAAAAH//wAAAAAAAOgAPYAAAAAAAAAAAAAAP////AAAAAH//4AAAAAAAACAAMAAAAAAAAAAAAAAP///+AAAAAH//4AAAAAAAAAAAAAAAAAAAAAAAAAAH///8AAAAAH//4AAAAAAAAAHjAAAAAAAAAAAAAAAH///8AAAAAP//4IAAAAAAAAvjAAAAAAAAAAAAAAAD///8AAAAAP//48AAAAAAAB/jgAAAAAAAAAAAAAAA///8AAAAAP//x4AAAAAAAH/7gAAAAAAAAAAAAAAAf//8AAAAAP//B4AAAAAAAH//wAAAAAAAAAAAAAAAf//4AAAAAH/+B4AAAAAAAf//4AAAAAAAAAAAAAAAf//4AAAAAH//BwAAAAAAB///8AAAAAAAAAAAAAAAf//gAAAAAD//BwAAAAAAD///+AAAAAAAAAAAAAAAf/8AAAAAAD/+BgAAAAAAD////AAAAAAAAAAAAAAAf/8AAAAAAD/8AAAAAAAAD////AAAAAAAAAAAAAAAf/8AAAAAAD/8AAAAAAAAD////AAAAAAAAAAAAAAA//4AAAAAAB/4AAAAAAAAD////AAAAAAAAAAAAAAA//wAAAAAAA/wAAAAAAAAB////AAAAAAAAAAAAAAA//gAAAAAAA/gAAAAAAAAB/h//AAAAAAAAAAAAAAA//gAAAAAAA/AAAAAAAAAB8A/+AAAAAAAAAAAAAAA/8AAAAAAAAAAAAAAAAAAAAAf8AAAAAAAAAAAAAAB/8AAAAAAAAAAAAAAAAAAAAAH8AAAAAAAAAAAAAAB/4AAAAAAAAAAAAAAAAAAAAAD4AAOAAAAAAAAAAAB/gAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAAAAAAAAB+AAAAAAAAAAAAAAAAAAAAAAA4AAYAAAAAAAAAAAD+AAAAAAAAAAAAAAAAAAAAAAAYAAwAAAAAAAAAAAB8AAAAAAAAAAAAAAAAAAAAAAAAADgAAAAAAAAAAAD4AAAAAAAAAAAAAAAAAAAAAAAAAHAAAAAAAAAAAAD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAAAAAAAAAAAAHwAAA//+Dv8AAAAAAAAAAAAAAAAGAAAAAAAAAAAD//+D///////wAAAAAAAAAAAAAAA3AAAAAAAAAAD///8f////////+AAAAAAAAAAAAAB/gAAAABQ///////9//////////+AAAAAAAAAFgwAXwAAAAH///////////////////+AAAAAAA8QB////gAAAAf///////////////////wAAAAA////////+AAAAP////////////////////AAAAHf///////4AAAAP/////////////////////gAAAB////////wAAHg//////////////////////gAAAAP///////8AA/gH////////////////////+AAAAB/////////8AAf//////////////////////gAAAP//////////v////////////////////////+A/wD/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////";
+
+'use strict';
+// ---------- constants ----------
+const W = 216, H = 384, SCALE = 5, TR = 0.55, R = 2, FW = W * R, FH = H * R; // layout in 216x384 units; pixels stored at 2x (432x768)
+const hex = (h) => { h = h.replace('#', ''); const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16); return ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0; };
+const C = {
+  ink: hex('111111'), char: hex('1F1F1F'), char2: hex('2A2A2A'), white: hex('F5F0E8'), ice: hex('CFF6FC'), lime: hex('CCEC74'),
+  coral: hex('F8715F'), coral2: hex('F4948C'), lav: hex('A0A0F4'), aqua: hex('67CFD6'), clay: hex('D97757'), pink: hex('E85AA8'),
+  hot: hex('FF4FA3'), cream: hex('F3EBDD'), paper: hex('EFE6D2'), black: hex('000000'), cobalt: hex('48A2DC'), emerald: hex('14D66B'),
+  gold: hex('F2C14E'), maroon: hex('643837'), plum: hex('3b1f4a'), grey: hex('6B6B6B'), dim: hex('8A8A8A'), red: hex('E5484D'), violet: hex('7d3a8f'),
+};
+const pal = (...hs) => hs.map(hex);
+const THEMES = {
+  clay:   { bg: pal('111111', '1F1F1F', '2e1d17', '5a2c1c', '9c4a2c', 'D97757', 'F0A47E', 'F7D8C2', 'CCEC74'), hi: C.lime, acc: C.coral, txt: C.white },
+  ember:  { bg: pal('111111', '1F1F1F', '3a2326', '643837', 'B16254', 'F8715F', 'F4948C', 'FFD3A8', 'CFF6FC'), hi: C.lime, acc: C.coral2, txt: C.white },
+  ice:    { bg: pal('0c0f14', '1F1F1F', '15263d', '23446b', '48A2DC', '67CFD6', 'A4DEF8', 'CFF6FC', 'A0A0F4'), hi: C.lime, acc: C.aqua, txt: C.ice },
+  acid:   { bg: pal('101010', '1F1F1F', '262b14', '4a5520', '6A782E', '9fbf3a', 'CCEC74', 'eaf7b5', 'FFFFFF'), hi: C.lav, acc: C.lime, txt: C.white },
+  bloom:  { bg: pal('120d16', '1F1F1F', '35193f', '5c2465', '993a8c', 'E85AA8', 'F3A6D6', 'A0A0F4', 'CFF6FC'), hi: C.lime, acc: C.hot, txt: C.white },
+  lava:   { bg: pal('140c1c', '1F1F1F', '2f1840', '4b2466', '7d3a8f', 'c252a8', 'E85AA8', 'F3A6D6', 'CCEC74'), hi: C.lime, acc: C.lav, txt: C.white },
+  aura:   { bg: pal('121212', '161616', '1b1f16', '23301a', '3e5a1f', '5f8a2a', 'b0603a', 'e0704a', '9a8cff'), hi: C.lime, acc: C.coral, txt: C.white },
+  emerald:{ bg: pal('0b1110', '1F1F1F', '3d2423', '643837', 'B16254', '14D66B', '48A2DC', 'A4DEF8', 'CFF6FC'), hi: C.lime, acc: C.emerald, txt: C.ice },
+};
+
+// ---------- math ----------
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const lerp = (a, b, t) => a + (b - a) * t;
+const prog = (lt, t0, d) => clamp((lt - t0) / d);
+const E = {
+  lin: t => t,
+  inQ: t => t * t, inC: t => t * t * t,
+  outQ: t => 1 - (1 - t) * (1 - t), outC: t => 1 - Math.pow(1 - t, 3), outQu: t => 1 - Math.pow(1 - t, 4),
+  outX: t => t >= 1 ? 1 : 1 - Math.pow(2, -10 * t),
+  ioC: t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2,
+  outBack: (t, s = 1.9) => 1 + (s + 1) * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2),
+  outEl: t => t <= 0 ? 0 : t >= 1 ? 1 : Math.pow(2, -9 * t) * Math.sin((t * 10 - .75) * (2 * Math.PI / 3)) + 1,
+  outBounce: t => { const n = 7.5625, d = 2.75; if (t < 1 / d) return n * t * t; if (t < 2 / d) return n * (t -= 1.5 / d) * t + .75; if (t < 2.5 / d) return n * (t -= 2.25 / d) * t + .9375; return n * (t -= 2.625 / d) * t + .984375; },
+};
+function hash(a, b = 0, c = 0) {
+  let h = (a | 0) * 374761393 + (b | 0) * 668265263 + (c | 0) * 2147483647;
+  h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296;
+}
+const hashF = (x, s = 0) => hash(Math.floor(x * 1000), s, 7);
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi, 3), b = hash(xi + 1, yi, 3), c = hash(xi, yi + 1, 3), d = hash(xi + 1, yi + 1, 3);
+  return lerp(lerp(a, b, u), lerp(c, d, u), v);
+}
+function fbm(x, y, o = 3) { let s = 0, a = .5, f = 1, n = 0; for (let i = 0; i < o; i++) { s += a * vnoise(x * f + i * 17.3, y * f - i * 9.1); n += a; a *= .5; f *= 2.03; } return s / n; }
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
+const bayer = (x, y) => BAYER[(x & 3) + ((y & 3) << 2)];
+function mix(a, b, t) {
+  t = clamp(t);
+  const ar = a & 255, ag = (a >>> 8) & 255, ab = (a >>> 16) & 255, br = b & 255, bg = (b >>> 8) & 255, bb = (b >>> 16) & 255;
+  return ((255 << 24) | (Math.round(ab + (bb - ab) * t) << 16) | (Math.round(ag + (bg - ag) * t) << 8) | Math.round(ar + (br - ar) * t)) >>> 0;
+}
+const lum = c => ((c & 255) * .3 + ((c >>> 8) & 255) * .59 + ((c >>> 16) & 255) * .11) / 255;
+
+// ---------- formatting ----------
+const fmt = n => Math.round(n).toLocaleString('en-US');
+function fmtShort(n) { if (n >= 1e9) return (n / 1e9).toFixed(n >= 1e10 ? 0 : 1) + 'B'; if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M'; if (n >= 1e4) return Math.round(n / 1e3) + 'K'; return fmt(n); }
+const hourStr = h => (h % 12 === 0 ? 12 : h % 12) + (h < 12 ? ' AM' : ' PM');
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const MONTHS_FULL = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+const dateStr = iso => { const [y, m, d] = iso.split('-').map(Number); return MONTHS[m - 1] + ' ' + d; };
+const timeStr = hm => { const [h, m] = hm.split(':').map(Number); return (h % 12 === 0 ? 12 : h % 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); };
+const pick = (arr, seed) => arr[Math.floor(hash(seed, 99) * arr.length) % arr.length];
+const strSeed = s => { let h = 7; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
+
+// ---------- framebuffer (stores 432x768; API takes 216x384 layout units) ----------
+class FB {
+  constructor() { this.w = FW; this.h = FH; this.img = new ImageData(FW, FH); this.d = new Uint32Array(this.img.data.buffer); this.clip = null; }
+  clear(c) { this.d.fill(c); }
+  get(x, y) { x = Math.round(x * R); y = Math.round(y * R); if (x < 0 || y < 0 || x >= FW || y >= FH) return 0; return this.d[y * FW + x]; }
+  rectF(x0, y0, w, h, c) { // fine-pixel rect
+    let x1 = x0 + w, y1 = y0 + h; const cl = this.clip;
+    if (cl) { x0 = Math.max(x0, cl[0] * R); y0 = Math.max(y0, cl[1] * R); x1 = Math.min(x1, cl[2] * R); y1 = Math.min(y1, cl[3] * R); }
+    x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(FW, x1); y1 = Math.min(FH, y1);
+    if (x1 <= x0 || y1 <= y0) return;
+    const d = this.d; for (let j = y0; j < y1; j++) d.fill(c, j * FW + x0, j * FW + x1);
+  }
+  px(x, y, c) { this.rectF(Math.round(x) * R, Math.round(y) * R, R, R, c); }
+  rect(x, y, w, h, c) { const x0 = Math.round(x) * R, y0 = Math.round(y) * R; this.rectF(x0, y0, Math.round(x + w) * R - x0, Math.round(y + h) * R - y0, c); }
+  blend(x, y, w, h, c, a) {
+    const x0 = Math.max(0, Math.round(x * R)), y0 = Math.max(0, Math.round(y * R)), x1 = Math.min(FW, Math.round((x + w) * R)), y1 = Math.min(FH, Math.round((y + h) * R));
+    for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) { const k = j * FW + i; this.d[k] = mix(this.d[k], c, a); }
+  }
+  drect(x, y, w, h, c, level) { x = Math.round(x); y = Math.round(y); for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (bayer(i, j) < level) this.px(i, j, c); }
+  frame(x, y, w, h, c, t = 1) { this.rect(x, y, w, t, c); this.rect(x, y + h - t, w, t, c); this.rect(x, y, t, h, c); this.rect(x + w - t, y, t, h, c); }
+  chamfer(x, y, w, h, c) { this.rect(x + 1, y, w - 2, h, c); this.rect(x, y + 1, w, h - 2, c); }
+  line(x0, y0, x1, y1, c) {
+    x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+    const dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1, dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1; let e = dx + dy, n = 0;
+    for (;;) { this.px(x0, y0, c); if ((x0 === x1 && y0 === y1) || n++ > 2000) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+  }
+  circle(cx, cy, r, c) { const r2 = r * r; for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r2 + r * .8) this.px(cx + x, cy + y, c); }
+  ring(cx, cy, r, c, t = 1) { const a = (r - t) * (r - t), b = r * r + r * .8; for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const q = x * x + y * y; if (q <= b && q > a + (r - t) * .8) this.px(cx + x, cy + y, c); } }
+  copy(src) { this.d.set(src.d); }
+}
+
+// ---------- text (bitmap fonts drawn at 2x resolution so numbers stay crisp) ----------
+const _tc = new Map();
+function glyphs(str, font) {
+  const key = font + '\u0001' + str; let g = _tc.get(key); if (g) return g;
+  const F = FONTS[font]; const pts = []; let x = 0; const chars = [];
+  for (let ci = 0; ci < str.length; ci++) {
+    const ch = str[ci]; const gl = F.g[ch] || F.g['?']; const adv = gl[0];
+    chars.push(x);
+    for (let ry = 1; ry < gl.length; ry++) { const row = gl[ry]; if (!row) continue; for (let bx = 0; bx < 30; bx++) if ((row >> bx) & 1) pts.push(x + bx, ry - 1, ci); }
+    x += adv;
+  }
+  g = { w: Math.max(0, x - 1), h: F.h, pts, n: pts.length / 3, chars, cap: F.base - F.capTop + 1, capTop: F.capTop };
+  if (_tc.size > 3000) _tc.clear();
+  _tc.set(key, g); return g;
+}
+// fine pixels per glyph pixel: s keeps its old meaning (cap height ~= 5*s layout px)
+const kOf = (font, s) => { const F = FONTS[font]; return Math.max(1, Math.round(s * 10 / (F.base - F.capTop + 1))); };
+const tw = (str, font = 'T', s = 1) => glyphs(str, font).w * kOf(font, s) / R;
+const capH = (font, s = 1) => { const F = FONTS[font]; return (F.base - F.capTop + 1) * kOf(font, s) / R; };
+const lineH = (font, s = 1) => Math.ceil(FONTS[font].h * kOf(font, s) / R) + Math.max(2, Math.round(s * 1.5));
+/**
+ * drawText(fb, str, x, y, o) — x/y in layout units, y = top of capitals
+ * o: font, s (scale), col (color or fn(i,gx,gy,ci,G)), al ('l'|'c'|'r'), ext (depth), extc, sh (shadow color), fx (fn → null | [dx,dy,col?] in layout units)
+ */
+function drawText(fb, str, x, y, o = {}) {
+  if (!str) return 0;
+  const font = o.font || 'T', s = o.s || 1, k = kOf(font, s), G = glyphs(str, font);
+  const wf = G.w * k; let x0 = Math.round(x * R);
+  if (o.al === 'c') x0 = Math.round(x * R - wf / 2); else if (o.al === 'r') x0 = Math.round(x * R - wf);
+  const y0 = Math.round(y * R) - G.capTop * k;
+  const pts = G.pts, n = G.n, fx = o.fx, colf = typeof o.col === 'function' ? o.col : null, col = colf ? 0 : (o.col ?? C.white);
+  const pos = new Int32Array(n * 2), vis = new Uint8Array(n), cols = new Uint32Array(n);
+  for (let i = 0; i < n; i++) {
+    const gx = pts[i * 3], gy = pts[i * 3 + 1], ci = pts[i * 3 + 2];
+    let dx = 0, dy = 0, c = colf ? colf(i, gx, gy, ci, G) : col;
+    if (fx) { const r = fx(i, gx, gy, ci, G); if (r === null) continue; dx = r[0]; dy = r[1]; if (r[2] !== undefined) c = r[2]; }
+    pos[i * 2] = x0 + gx * k + Math.round(dx * R); pos[i * 2 + 1] = y0 + gy * k + Math.round(dy * R); vis[i] = 1; cols[i] = c;
+  }
+  const ext = Math.round((o.ext || 0) * R);
+  if (o.sh !== undefined) { const sx = Math.round((o.shx ?? 1) * k), sy = Math.round((o.shy ?? 1) * k); for (let i = 0; i < n; i++) if (vis[i]) fb.rectF(pos[i * 2] + sx, pos[i * 2 + 1] + sy, k, k, o.sh); }
+  if (ext) { const ec = o.extc ?? C.ink; for (let e = ext; e >= 1; e--) for (let i = 0; i < n; i++) if (vis[i]) fb.rectF(pos[i * 2] + e, pos[i * 2 + 1] + e, k, k, typeof ec === 'function' ? ec(e) : ec); }
+  for (let i = 0; i < n; i++) if (vis[i]) fb.rectF(pos[i * 2], pos[i * 2 + 1], k, k, cols[i]);
+  return wf / R;
+}
+function wrap(str, font, s, maxW) {
+  const words = String(str).split(' '); const lines = []; let cur = '';
+  for (const w of words) { const t = cur ? cur + ' ' + w : w; if (tw(t, font, s) <= maxW || !cur) cur = t; else { lines.push(cur); cur = w; } }
+  if (cur) lines.push(cur); return lines;
+}
+function drawPara(fb, str, x, y, maxW, o = {}) {
+  const s = o.s || 1, font = o.font || 'T', lh = o.lh || lineH(font, s);
+  const lines = wrap(str, font, s, maxW);
+  lines.forEach((l, k) => drawText(fb, l, o.al === 'c' ? x : x, y + k * lh, Object.assign({}, o, { fx: o.fx ? (i, gx, gy, ci, G) => o.fx(i, gx, gy, ci, G, k) : null })));
+  return lines.length * lh;
+}
+const typed = (str, lt, t0, cps = 28) => str.slice(0, Math.max(0, Math.floor((lt - t0) * cps)));
+
+// ---------- per-pixel text animations (return fx functions) ----------
+const FX = {
+  assemble: (lt, t0, dur = .7, spread = 90, seed = 1, stag = .35) => (i, gx, gy, ci, G) => {
+    const p = clamp((lt - t0 - stag * (gx / Math.max(1, G.w)) - hash(i, seed) * .12) / dur); if (p <= 0) return null;
+    const e = E.outC(p); return [(hash(i, seed, 1) - .5) * spread * 2 * (1 - e), (hash(i, seed, 2) - .5) * spread * 3 * (1 - e)];
+  },
+  rain: (lt, t0, dur = .6, stag = .5) => (i, gx, gy, ci, G) => {
+    const p = clamp((lt - t0 - stag * (ci / Math.max(1, G.chars.length)) - hash(ci, 5) * .08) / dur); if (p <= 0) return null;
+    return [0, -(1 - E.outBounce(p)) * 220];
+  },
+  rise: (lt, t0, dur = .45, stag = .04, dist = 24) => (i, gx, gy, ci) => {
+    const p = clamp((lt - t0 - stag * ci) / dur); if (p <= 0) return null; return [0, Math.round((1 - E.outBack(p)) * dist)];
+  },
+  pop: (lt, t0, dur = .3) => (i, gx, gy, ci) => { const p = clamp((lt - t0 - ci * .025) / dur); if (p <= 0) return null; return [0, -Math.round(Math.sin(p * Math.PI) * 6)]; },
+  type: (lt, t0, cps = 30) => (i, gx, gy, ci) => (ci < (lt - t0) * cps ? [0, 0] : null),
+  dissolve: (lt, t0, dur = .4) => (i) => (hash(i, 77) < (lt - t0) / dur ? null : [0, 0]),
+  explode: (lt, t0, cx = 0) => (i, gx, gy, ci, G) => {
+    const t = lt - t0; if (t <= 0) return [0, 0]; if (t > 1.6) return null;
+    const vx = (gx - G.w / 2) * 2.2 + (hash(i, 11) - .5) * 160, vy = -40 - hash(i, 12) * 140;
+    return [vx * t, vy * t + 260 * t * t];
+  },
+  wave: (lt, amp = 1, sp = 5, k = .35) => (i, gx, gy, ci) => [0, Math.round(Math.sin(lt * sp + ci * k * 3) * amp)],
+  glitch: (lt, amt = 1, seed = 3) => (i, gx, gy) => { const f = Math.floor(lt * 24); const r = hash(gy + (f >> 1) * 7, seed); return r > 1 - .12 * amt ? [Math.round((hash(gy, f, seed) - .5) * 14 * amt), 0] : [0, 0]; },
+};
+function fxChain(...fs) { fs = fs.filter(Boolean); return (i, gx, gy, ci, G) => { let dx = 0, dy = 0, c; for (const f of fs) { const r = f(i, gx, gy, ci, G); if (r === null) return null; dx += r[0]; dy += r[1]; if (r[2] !== undefined) c = r[2]; } return c === undefined ? [dx, dy] : [dx, dy, c]; }; }
+// vertical gradient color fn for text: colors ramp across glyph rows, dithered
+const gradY = (cols, G, dith = false) => (i, gx, gy) => { const t = clamp((gy - G.capTop) / Math.max(1, G.cap - 1)) * (cols.length - 1); const k = Math.floor(t), f = t - k; return f > (dith ? bayer(gx, gy) : .5) ? cols[Math.min(cols.length - 1, k + 1)] : cols[k]; };
+
+// ---------- odometer ----------
+function odometer(fb, value, x, y, o) {
+  const font = o.font || 'D', s = o.s || 4, k = kOf(font, s), str = o.str || fmt(value), G = glyphs(str, font);
+  const wpx = G.w * k / R; let x0 = o.al === 'c' ? x - wpx / 2 : o.al === 'r' ? x - wpx : x;
+  const t0 = o.t0 || 0, dur = o.dur || 1.6, lt = o.lt, cap = G.cap * k / R, cellH = cap + 2 * k / R;
+  const digits = []; for (let q = 0; q < str.length; q++) if (/[0-9]/.test(str[q])) digits.push(q);
+  const nd = digits.length; let landed = 0;
+  for (let q = 0; q < str.length; q++) {
+    const ch = str[q], cx = x0 + G.chars[q] * k / R;
+    const dj = digits.indexOf(q);
+    if (dj < 0) { if (lt - t0 > dur * .5) drawText(fb, ch, cx, y, { font, s, col: o.col, ext: o.ext, extc: o.extc }); continue; }
+    const land = t0 + dur * (.45 + .55 * (nd > 1 ? dj / (nd - 1) : 1));
+    if (lt >= land) {
+      landed++;
+      const b = lt - land < .22 ? -Math.sin((lt - land) / .22 * Math.PI) * cap * .3 : 0;
+      drawText(fb, ch, cx, y + b, { font, s, col: lt - land < .08 ? C.white : o.col, ext: o.ext, extc: o.extc });
+      continue;
+    }
+    if (lt < t0) continue;
+    const qq = E.outC(clamp((lt - t0) / (land - t0)));
+    const total = +ch + 10 * (2 + dj), v = total * qq, cur = Math.floor(v) % 10, fr = v - Math.floor(v);
+    const save = fb.clip; fb.clip = [cx - 2, y - .5, cx + 9 * k / R + 2, y + cap + .5];
+    const c2 = typeof o.col === 'function' ? o.col : (o.col2 ?? o.col);
+    drawText(fb, String(cur), cx, y - fr * cellH, { font, s, col: c2 });
+    drawText(fb, String((cur + 1) % 10), cx, y + (1 - fr) * cellH, { font, s, col: c2 });
+    fb.clip = save;
+  }
+  return { w: wpx, done: landed === nd };
+}
+
+// ---------- sprites ----------
+const _sc = new Map();
+function sprite(fb, rows, x, y, s, map, o = {}) {
+  let sp = _sc.get(rows);
+  if (!sp) { sp = []; rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] !== '.' && r[i] !== ' ') sp.push(i, j, r[i]); }); sp.w = Math.max(...rows.map(r => r.length)); sp.h = rows.length; _sc.set(rows, sp); }
+  const flip = o.flip;
+  if (o.al === 'c') x = Math.round(x - sp.w * s / 2);
+  for (let k = 0; k < sp.length; k += 3) {
+    const c = map[sp[k + 2]]; if (c === undefined || c === null) continue;
+    const gx = flip ? sp.w - 1 - sp[k] : sp[k];
+    fb.rect(x + gx * s, y + sp[k + 1] * s, s, s, c);
+  }
+  return sp;
+}
+const SPR = {
+  spark: ['....a....', '....a....', '...aba...', 'aaab.baaa', '...aba...', '....a....', '....a....'],
+  spark2: ['..a..', '.aba.', 'abcba', '.aba.', '..a..'],
+  heart: ['.aa.aa.', 'abbabba', 'abbbbba', 'abbbbba', '.abbba.', '..aba..', '...a...'],
+  critter: ['..aaaaaa..', '.abbbbbba.', '.abcbbcba.', '.abbbbbba.', '.abbddbba.', '.abbbbbba.', '..aaaaaa..', '..a.aa.a..', '.aa.aa.aa.'],
+  critter2: ['..aaaaaa..', '.abbbbbba.', '.abcbbcba.', '.abbbbbba.', '.abbbbbba.', '.abbbbbba.', '..aaaaaa..', '.a..aa..a.', 'aa..aa..aa'],
+  crown: ['a..a..a', 'aa.a.aa', 'aaaaaaa', 'abababa', 'aaaaaaa'],
+  book: ['..aaaaaaaaaa', '.abbbbbbbbba', 'abbbbbbbbbac', 'aaaaaaaaaacc', 'cccccccccccc'],
+  printer: ['.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.',
+    'abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba',
+    'abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbcbdbebba',
+    'abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba',
+    'abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba',
+    'aaaffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffaaa'],
+  moon: ['..aaa..', '.aab...', 'aab....', 'aab....', 'aab....', '.aab...', '..aaa..'],
+  sun: ['a..a..a', '.aaaaa.', '.abbba.', 'aabbbaa', '.abbba.', '.aaaaa.', 'a..a..a'],
+  skull: ['.aaaaa.', 'aaaaaaa', 'a.aaa.a', 'aaaaaaa', '.aa.aa.', '.a.a.a.'],
+  star: ['...a...', '..aaa..', 'aaaaaaa', '.aaaaa.', '..a.a..', '.a...a.'],
+  warn: ['....a....', '...aba...', '...aba...', '..abbba..', '..ab.ba..', '.abb.bba.', '.abbbbba.', 'abbb.bbba', 'aaaaaaaaa'],
+  term: ['aaaaaaa', 'a.....a', 'ab....a', 'a.b...a', 'ab.cc.a', 'a.....a', 'aaaaaaa'],
+  pencil: ['.....aa', '....aba', '...aba.', '..aba..', '.aba...', 'acc....', 'cc.....'],
+  eye: ['..aaa..', '.a...a.', 'a..b..a', 'a.bbb.a', 'a..b..a', '.a...a.', '..aaa..'],
+  glass: ['.aaa...', 'a...a..', 'a...a..', 'a...a..', '.aaab..', '....bb.', '.....bb'],
+  page: ['aaaa...', 'a..aa..', 'a...aa.', 'a.bb..a', 'a.....a', 'a.bbb.a', 'aaaaaaa'],
+  bot: ['...a...', '.aaaaa.', 'a.b.b.a', 'aaaaaaa', '.a.a.a.', '.aaaaa.', '.a...a.'],
+  globeS: ['..aaa..', '.ababa.', 'abaaaba', 'aaabaaa', 'abaaaba', '.ababa.', '..aaa..'],
+  coffee: ['.a.a.a..', '..a.a...', 'bbbbbbb.', 'bcccccbb', 'bcccccb.b', 'bcccccbb', '.bbbbb..'],
+  coin: ['.aaa.', 'abcba', 'abcba', 'abbba', '.aaa.'],
+  arrowD: ['.aaa.', '.aaa.', 'aaaaa', '.aaa.', '..a..'],
+  chud: [
+    '....aaaaaaaa....',
+    '...aiiiiiiiia...',
+    '...ajjjjjjjja...',
+    'aaaaaaaaaaaaaaaa',
+    '..abbbbbbbbbba..',
+    '..acccccccccca..',
+    '..accddccddcca..',
+    '..abcccbbcccba..',
+    '..abbbbbbbbbba..',
+    '..abbbbeebbbba..',
+    '..afbffffffbfa..',
+    '...affffffffa...',
+    '....affffffa....',
+    '..gggaaaaaaggg..',
+    '.gggggggggggggg.',
+    'ggggghhgghhggggg',
+    'gggggggggggggggg'],
+  you: [
+    '....aaaaaaaa....',
+    '...abbbbbbbba...',
+    '..abbbbbbbbbba..',
+    '..abbbbbbbbbba..',
+    '..abbcbbbbcbba..',
+    '..abbbbbbbbbba..',
+    '..abbbbbbbbbba..',
+    '..abbbbeebbbba..',
+    '...abbbbbbbba...',
+    '....abbbbbba....',
+    '.....abbbba.....',
+    '..gggaaaaaaggg..',
+    '.ggggggggggggggg',
+    'gggggggggggggggg',
+    'gggggggggggggggg'],
+};
+
+// ---------- backgrounds: Spotify-2026 contour bands, pixelated + dithered ----------
+const _bands = new Int16Array(Math.ceil(W / 2) * Math.ceil(H / 2) + 8);
+/**
+ * bg(fb, th, lt, o)
+ * o.mode: topo | lines | rings | heat | flow | arcs
+ * o.cell: block size, o.n: band count, o.kick: beat pulse, o.cx/o.cy: center, o.rv: reveal 0..1, o.dim: darken toward ink
+ */
+function bg(fb, th, lt, o = {}) {
+  const mode = o.mode || 'topo', c = o.cell || 3, P = o.pal || th.bg, NP = P.length;
+  const cols = Math.ceil(W / c), rows = Math.ceil(H / c), asp = H / W;
+  const kick = o.kick || 0, cx = o.cx ?? .5, cy = o.cy ?? .5, N = o.n || 7, sp = o.speed ?? 1, t = lt * sp + (o.seed || 0);
+  const rv = o.rv ?? 1, dim = o.dim || 0, dith = o.dith ?? (mode === 'lines' ? 0 : .9), calm = o.calm ?? 1, fringe = o.fringe ?? (mode !== 'lines');
+  const blobs = mode === 'heat' ? [0, 1, 2].map(k => [.5 + .36 * Math.sin(t * .31 + k * 2.1), .5 + .4 * Math.cos(t * .23 + k * 1.7), .045 + k * .008]) : null;
+  for (let j = 0; j < rows; j++) {
+    const v = (j + .5) * c / H;
+    for (let i = 0; i < cols; i++) {
+      const u = (i + .5) * c / W;
+      let h;
+      if (mode === 'topo') {
+        const dx = u - cx, dy = (v - cy) * asp * .62;
+        h = Math.max(0, Math.sqrt(dx * dx + dy * dy) - .1 * calm) * 1.45 + (fbm(u * 2.1 + t * .045, v * 3.4 - t * .035, 3) - .5) * .55 + .08 + kick * .05;
+      } else if (mode === 'aura') {
+        const dx = u - .5, dy = (v - .42) * asp * .55;
+        h = Math.max(0, Math.sqrt(dx * dx + dy * dy) - .3) * 2.6 + (fbm(u * 2 + t * .05, v * 2.6 - t * .04, 3) - .5) * .6 + kick * .05;
+      } else if (mode === 'lines') {
+        h = fbm(u * 1.6 + t * .03, v * 2.6 + t * .02, 3) * 1.5 + v * .25;
+      } else if (mode === 'rings') {
+        const dx = u - cx, dy = (v - cy) * asp * .56;
+        h = Math.sqrt(dx * dx + dy * dy) * 2.0 + fbm(u * 2 + t * .05, v * 3, 2) * .35 - t * .09 - kick * .03;
+      } else if (mode === 'heat') {
+        let s = 0; for (const b of blobs) { const dx = u - b[0], dy = (v - b[1]) * asp * .56; s += b[2] / (dx * dx + dy * dy + .006); }
+        h = (1 - Math.exp(-s * .45)) * 1.05 + (fbm(u * 3, v * 4 + t * .05, 2) - .5) * .22 + kick * .05;
+      } else if (mode === 'flow') {
+        h = Math.abs(v - .48) * 1.5 + (fbm(u * 2.4 + t * .07, v * 1.8, 3) - .5) * .5 + Math.sin(u * 6 + t * .6) * .03 + .05;
+      } else {
+        const dx = u - .5, dy = (v + .25) * asp * .5;
+        h = Math.sqrt(dx * dx * 1.6 + dy * dy) * 2.1 + fbm(u * 3 + t * .05, v * 2, 2) * .12 - kick * .03;
+      }
+      let b = Math.floor(h * N + (bayer(i, j) - .5) * dith);
+      if (mode === 'rings') { const m = NP - 3; b = ((b % (2 * m)) + 2 * m) % (2 * m); b = b < m ? b : 2 * m - b; }
+      _bands[j * cols + i] = clamp(b, 0, NP - 1);
+    }
+  }
+  if (mode === 'lines') fb.clear(P[0]);
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const b = _bands[j * cols + i], r = i < cols - 1 ? _bands[j * cols + i + 1] : b, d = j < rows - 1 ? _bands[(j + 1) * cols + i] : b;
+    const edge = b !== r || b !== d;
+    if (rv < 1 && hash(i, j, 41) > rv) { if (mode !== 'lines') fb.rect(i * c, j * c, c, c, P[0]); continue; }
+    if (mode === 'lines') {
+      if (edge) { const k = clamp(2 + (b % (NP - 3)), 2, NP - 1); fb.rect(i * c, j * c, c, c, dim ? mix(P[k], P[0], dim) : P[k]); }
+      continue;
+    }
+    let k = b; if (dim) k = Math.max(0, Math.round(k * (1 - dim)));
+    let col = P[k];
+    if (fringe && edge && Math.max(b, r, d) >= 2 && b < Math.max(r, d)) col = mix(P[Math.min(NP - 1, k + 1)], C.white, .25 * (1 - dim));
+    fb.rect(i * c, j * c, c, c, col);
+  }
+}
+// audio-reactive pixel equalizer
+function eq(fb, x, y, w, h, lt, kick, cols, n = 18) {
+  const bw = Math.floor(w / n);
+  for (let k = 0; k < n; k++) {
+    const v = clamp(.18 + .55 * Math.abs(Math.sin(lt * (3 + hash(k, 2) * 5) + k)) * (.5 + .5 * vnoise(k * .7, lt * 3)) + kick * .45 * (1 - Math.abs(k - n / 2) / n));
+    const hh = Math.round(v * h / 3) * 3;
+    for (let q = 0; q < hh; q += 3) fb.rect(x + k * bw, y - q - 2, bw - 1, 2, cols[Math.min(cols.length - 1, Math.floor(q / h * cols.length))]);
+  }
+}
+// darken a rectangle region toward ink with dithering (for readable text panels)
+function scrim(fb, x, y, w, h, c = C.ink, level = .6) {
+  const x0 = Math.max(0, Math.round(x) * R), y0 = Math.max(0, Math.round(y) * R), x1 = Math.min(FW, Math.round(x + w) * R), y1 = Math.min(FH, Math.round(y + h) * R);
+  const bx0 = Math.round(x), by0 = Math.round(y), bx1 = Math.round(x + w) - 1, by1 = Math.round(y + h) - 1;
+  for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) {
+    const bi = i >> 1, bj = j >> 1, edge = Math.min(bi - bx0, bx1 - bi, bj - by0, by1 - bj), k = j * FW + i;
+    if (edge < 3) { if (bayer(bi, bj) < level * (edge + 1) / 4) fb.d[k] = c; }
+    else fb.d[k] = mix(fb.d[k], c, Math.min(.9, level + .12));
+  }
+}
+
+// ---------- particles (closed-form so any frame can be rendered directly) ----------
+function confetti(fb, lt, t0, o = {}) {
+  const t = lt - t0; if (t < 0 || t > (o.life || 2.2)) return;
+  const n = o.n || 60, x = o.x ?? W / 2, y = o.y ?? H / 2, cols = o.cols || [C.lime, C.coral, C.lav, C.ice, C.hot], g = o.g ?? 180, sp = o.sp ?? 150, seed = o.seed || 1;
+  for (let k = 0; k < n; k++) {
+    const a = hash(k, seed, 1) * Math.PI * 2, v = sp * (.35 + hash(k, seed, 2) * .75);
+    const vx = Math.cos(a) * v, vy = Math.sin(a) * v - (o.up ?? 60);
+    const px = x + vx * t + Math.sin(t * 9 + k) * 2, py = y + vy * t + g * t * t * .5;
+    const s = hash(k, seed, 3) < .25 ? 2 : 1, col = cols[k % cols.length];
+    if (o.spr && k % 4 === 0) { sprite(fb, o.spr, px, py, 1, { a: col, b: mix(col, C.white, .5) }); continue; }
+    if (Math.sin(t * 14 + k) > -.6) fb.rect(px, py, s, s + (k & 1), col);
+  }
+}
+function sparkles(fb, lt, x, y, w, h, n = 10, col = C.white, seed = 3) {
+  for (let k = 0; k < n; k++) {
+    const per = 1.1 + hash(k, seed) * 1.4, ph = (lt + hash(k, seed, 1) * per) % per, life = ph / per;
+    if (life > .5) continue;
+    const cyc = Math.floor((lt + hash(k, seed, 1) * per) / per);
+    const px = x + hash(k, seed, cyc * 2 + 3) * w, py = y + hash(k, seed, cyc * 2 + 4) * h, r = life < .25 ? 1 : 2;
+    fb.px(px, py, col); if (life > .1 && life < .4) { fb.px(px - 1, py, col); fb.px(px + 1, py, col); fb.px(px, py - 1, col); fb.px(px, py + 1, col); }
+    if (r === 2 && life > .18 && life < .3) { fb.px(px - 2, py, col); fb.px(px + 2, py, col); fb.px(px, py - 2, col); fb.px(px, py + 2, col); }
+  }
+}
+function stars(fb, lt, n = 60, col = C.ice, seed = 9, ymax = H) {
+  for (let k = 0; k < n; k++) { const x = hash(k, seed) * W, y = hash(k, seed, 1) * ymax, tw_ = Math.sin(lt * (2 + hash(k, seed, 2) * 4) + k); if (tw_ > -.3) fb.px(x, y, tw_ > .8 ? C.white : col); }
+}
+// screen shake offset from a list of [time, amplitude]
+function shakeOff(lt, events) {
+  let a = 0; for (const [t0, amp, dur = .35] of events) { const p = (lt - t0) / dur; if (p >= 0 && p < 1) a = Math.max(a, amp * (1 - p) * (1 - p)); }
+  if (a < .5) return [0, 0]; const f = Math.floor(lt * 40); return [Math.round((hash(f, 1) - .5) * 2 * a), Math.round((hash(f, 2) - .5) * 2 * a)];
+}
+function flashAt(lt, times, dur = .12) { for (const t0 of times) { const p = (lt - t0) / dur; if (p >= 0 && p < 1) return 1 - p; } return 0; }
+
+// ---------- post effects (operate on the 2x buffer; parameters in layout units) ----------
+const _tmp = new Uint32Array(FW);
+function glitchRows(fb, amt, seed) {
+  const nb = 2 + Math.floor(hash(seed, 1) * 5 * amt);
+  for (let b = 0; b < nb; b++) {
+    const y0 = Math.floor(hash(seed, b, 2) * H) * R, hh = (2 + Math.floor(hash(seed, b, 3) * 14)) * R, off = Math.round((hash(seed, b, 4) - .5) * 40 * amt) * R;
+    for (let y = y0; y < Math.min(FH, y0 + hh); y++) {
+      const row = y * FW; _tmp.set(fb.d.subarray(row, row + FW));
+      for (let x = 0; x < FW; x++) fb.d[row + x] = _tmp[((x - off) % FW + FW) % FW];
+    }
+  }
+}
+function rgbSplit(fb, dx) {
+  dx = Math.round(dx * R);
+  for (let y = 0; y < FH; y++) {
+    const row = y * FW; _tmp.set(fb.d.subarray(row, row + FW));
+    for (let x = 0; x < FW; x++) {
+      const r = _tmp[Math.min(FW - 1, Math.max(0, x - dx))] & 255, g = (_tmp[x] >>> 8) & 255, b = (_tmp[Math.min(FW - 1, Math.max(0, x + dx))] >>> 16) & 255;
+      fb.d[row + x] = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
+    }
+  }
+}
+function grain(fb, frame, n = 900) {
+  for (let k = 0; k < n; k++) {
+    const i = Math.floor(hash(k, frame, 13) * FW * FH), c = fb.d[i];
+    if (lum(c) < .25) fb.d[i] = mix(c, C.white, .13);
+  }
+}
+function shiftFB(dst, src, sx, sy) {
+  sx = Math.round(sx * R); sy = Math.round(sy * R);
+  if (!sx && !sy) { dst.d.set(src.d); return; }
+  for (let y = 0; y < FH; y++) { const yy = Math.min(FH - 1, Math.max(0, y - sy)); for (let x = 0; x < FW; x++) { const xx = Math.min(FW - 1, Math.max(0, x - sx)); dst.d[y * FW + x] = src.d[yy * FW + xx]; } }
+}
+
+// ---------- transitions: A (outgoing) → B (incoming) ----------
+function transition(out, A, B, p, kind, seed) {
+  const a = A.d, b = B.d, o = out.d;
+  if (kind === 'dither') {
+    for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) { const k = y * FW + x, cx = x >> 3, cy = y >> 3; const th = bayer(cx, cy) * .7 + hash(cx, cy, seed) * .3; o[k] = th < p ? b[k] : a[k]; }
+  } else if (kind === 'flood') {
+    const Rr = Math.hypot(W, H) * .62, fr = p * Rr * 1.15;
+    for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
+      const k = y * FW + x, bx = x >> 1, by = y >> 1, d = Math.hypot(bx - W / 2, (by - H / 2) * .8) + (fbm(bx * .03, by * .03, 2) - .5) * 60;
+      o[k] = d < fr - 3 ? b[k] : d < fr ? C.lime : a[k];
+    }
+  } else if (kind === 'slide') {
+    const off = Math.round(E.ioC(p) * H) * R;
+    for (let y = 0; y < FH; y++) { const ya = y + off; const src = ya < FH ? a : b, row = (ya < FH ? ya : ya - FH) * FW; o.set(src.subarray(row, row + FW), y * FW); }
+  } else if (kind === 'blinds') {
+    const bh = 12 * R;
+    for (let y = 0; y < FH; y++) { const band = Math.floor(y / bh), q = clamp(p * 1.6 - band / (FH / bh) * .6), edge = Math.round(q * FW), dir = band & 1; for (let x = 0; x < FW; x++) { const k = y * FW + x, inB = dir ? x < edge : x >= FW - edge; o[k] = inB ? b[k] : a[k]; } }
+  } else if (kind === 'glitch') {
+    for (let y = 0; y < FH; y++) {
+      const band = Math.floor(y / (6 * R)), r = hash(band, seed), useB = r < p * 1.2 - .1, off = (p > .1 && p < .9 && hash(band, seed, Math.floor(p * 12)) > .7) ? Math.round((hash(band, seed, 3) - .5) * 30) * R : 0;
+      const src = useB ? b : a;
+      for (let x = 0; x < FW; x++) { const xx = ((x - off) % FW + FW) % FW; o[y * FW + x] = src[y * FW + xx]; }
+    }
+  } else if (kind === 'iris') {
+    const Rr = (W + H) * .55 * E.inC(p);
+    for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) { const k = y * FW + x, d = Math.abs((x >> 1) - W / 2) + Math.abs((y >> 1) - H / 2) * .7; o[k] = d < Rr - 3 ? b[k] : d < Rr ? C.white : a[k]; }
+  } else { // pixelate: A pixelates up, B pixelates down
+    const ph = p < .5 ? p * 2 : (1 - p) * 2, cell = (1 + Math.round(E.inQ(ph) * 22)) * R, src = p < .5 ? a : b;
+    for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) { const sx = Math.min(FW - 1, Math.floor(x / cell) * cell + (cell >> 1)), sy = Math.min(FH - 1, Math.floor(y / cell) * cell + (cell >> 1)); o[y * FW + x] = src[sy * FW + sx]; }
+  }
+}
+// CRT power-off: squash to a line, then to a dot
+const _crt = new Uint32Array(FW * FH);
+function crtOff(fb, p) {
+  if (p <= 0) return; _crt.set(fb.d); fb.clear(C.black);
+  if (p < .55) {
+    const sy = Math.max(1 / FH, 1 - E.inQ(p / .55));
+    const hh = Math.max(2, Math.round(FH * sy)), y0 = Math.round(FH / 2 - hh / 2);
+    for (let y = 0; y < hh; y++) { const sy0 = Math.min(FH - 1, Math.floor(y / hh * FH)); for (let x = 0; x < FW; x++) fb.d[(y0 + y) * FW + x] = mix(_crt[sy0 * FW + x], C.white, p * 1.5); }
+  } else if (p < .9) {
+    const q = (p - .55) / .35, ww = Math.max(2, Math.round(W * (1 - E.inQ(q)))), x0 = Math.round(W / 2 - ww / 2);
+    fb.rect(x0, H / 2 - 1, ww, 2, C.white);
+  } else if (p < 1) { const q = (p - .9) / .1; if (q < .7) fb.rect(W / 2 - 1, H / 2 - 1, 2, 2, C.white); }
+}
+
+// ---------- original chiptune, deterministic in song time (120 BPM, 16th = 0.125s) ----------
+const BPM = 120, STEP = 60 / BPM / 4;
+const midi = n => 440 * Math.pow(2, (n - 69) / 12);
+// A minor: Am F C G | Am F C G | F G Em Am | F G Am(sus) Am
+const PROG = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62], [57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62],
+  [53, 57, 60], [55, 59, 62], [52, 55, 59], [57, 60, 64], [53, 57, 60], [55, 59, 62], [57, 62, 64], [57, 60, 64]];
+const ARP = [0, 1, 2, 3, 2, 1, 0, 2, 0, 1, 2, 3, 4, 3, 2, 1];
+// hook: [step-in-2-bars, semitone offset from A4(69), length in steps]
+const HOOK = [[0, 0, 3], [3, 3, 1], [4, 7, 2], [6, 5, 2], [8, 3, 3], [11, 0, 1], [12, -2, 4], [16, 0, 3], [19, 3, 1], [20, 7, 2], [22, 10, 2], [24, 12, 4], [28, 10, 2], [30, 7, 2]];
+let _noiseBuf = null;
+function noiseBuf(ctx) {
+  if (_noiseBuf && _noiseBuf.sampleRate === ctx.sampleRate) return _noiseBuf;
+  const b = ctx.createBuffer(1, ctx.sampleRate * .5, ctx.sampleRate), d = b.getChannelData(0); let s = 12345;
+  for (let i = 0; i < d.length; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; d[i] = (s / 0x7fffffff) * 2 - 1; }
+  return (_noiseBuf = b);
+}
+function tone(ctx, dest, type, f, t, dur, vol, slide) {
+  const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .004); g.gain.setValueAtTime(vol * .75, t + Math.min(dur * .4, .05)); g.gain.exponentialRampToValueAtTime(.0005, t + dur);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + .02);
+}
+function noiseHit(ctx, dest, t, dur, vol, hp) {
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf(ctx);
+  f.type = 'highpass'; f.frequency.value = hp; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0005, t + dur);
+  s.connect(f); f.connect(g); g.connect(dest); s.start(t, (t * 7.3) % .3); s.stop(t + dur + .02);
+}
+// schedule steps whose song-time lies in [s0, s1); ctx time of song-time x = at + (x - s0)/rate
+function scheduleSong(ctx, dest, s0, s1, at, rate = 1, total = 1e9) {
+  const k0 = Math.ceil(s0 / STEP - 1e-6), k1 = Math.ceil(s1 / STEP - 1e-6);
+  for (let k = k0; k < k1; k++) {
+    const ts = k * STEP; if (ts > total + .2) break;
+    const t = at + (ts - s0) / rate, bar = Math.floor(k / 16), st = k % 16, ch = PROG[bar % 16];
+    const outro = ts > total - 3.2, intro = bar < 2, sec = Math.floor(bar / 16);
+    const tones = [ch[0], ch[1], ch[2], ch[0] + 12, ch[1] + 12];
+    // arp
+    tone(ctx, dest, 'square', midi(tones[ARP[st]] + 12), t, STEP * .9, intro ? .035 : .045);
+    // bass (eighths, octave jump on offbeats)
+    if (!intro && st % 2 === 0) tone(ctx, dest, 'triangle', midi(ch[0] - 12 + (st % 4 === 2 ? 12 : 0)), t, STEP * 1.8, .17);
+    if (!intro && !outro) {
+      if (st === 0 || st === 8 || (st === 6 && bar % 2) || (st === 14 && bar % 4 === 3)) tone(ctx, dest, 'sine', 150, t, .16, .5, 42);
+      if (st === 4 || st === 12) noiseHit(ctx, dest, t, .14, .16, 1500);
+      if (st % 2 === 1 || (st % 4 === 2)) noiseHit(ctx, dest, t, .035, .05, 7000);
+      if (bar % 8 === 7 && st >= 12) noiseHit(ctx, dest, t, .08, .12, 2500);
+    }
+    // hook every other 2-bar phrase after intro
+    if (bar >= 4 && Math.floor(bar / 2) % 2 === 1 && !outro) {
+      const ph = (bar % 2) * 16 + st;
+      for (const [hs, semi, len] of HOOK) if (hs === ph) tone(ctx, dest, 'square', midi(69 + semi + (sec % 2 ? 12 : 0)), t, STEP * len * .95, .05);
+    }
+    if (outro && st === 0 && ts > total - 2.4 && ts < total - 1.4) tone(ctx, dest, 'square', midi(81), t, 1.2, .06);
+  }
+}
+// beat envelope for visuals (works with or without audio)
+function beatInfo(T) {
+  const k = T / STEP, st = Math.floor(k) % 16, bar = Math.floor(k / 16), fr = k - Math.floor(k);
+  const kickStep = (st === 0 || st === 8 || (st === 6 && bar % 2) || (st === 14 && bar % 4 === 3)) && bar >= 2;
+  const sinceKick = (() => { for (let d = 0; d < 8; d++) { const s = Math.floor(k) - d; if (s < 32) break; const ss = ((s % 16) + 16) % 16, bb = Math.floor(s / 16); if (ss === 0 || ss === 8 || (ss === 6 && bb % 2) || (ss === 14 && bb % 4 === 3)) return (d + fr) * STEP; } return 9; })();
+  return { kick: Math.exp(-sinceKick * 9), beat: T * BPM / 60, bar, kickStep };
+}
+class Music {
+  constructor() { this.ctx = null; this.on = false; this.timer = null; this.rec = null; }
+  ensure() {
+    if (this.ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext; this.ctx = new AC();
+    this.master = this.ctx.createGain(); this.master.gain.value = 1.0;
+    const comp = this.ctx.createDynamicsCompressor(); this.master.connect(comp); comp.connect(this.ctx.destination); this.out = comp;
+  }
+  recordStream() { this.ensure(); if (!this.rec) { this.rec = this.ctx.createMediaStreamDestination(); this.out.connect(this.rec); } return this.rec.stream; }
+  start(T, rate, total) {
+    this.ensure(); this.ctx.resume(); this.on = true; this.rate = rate; this.total = total;
+    this.bus && this.bus.disconnect(); this.bus = this.ctx.createGain(); this.bus.connect(this.master);
+    this.songAt = T; this.ctxAt = this.ctx.currentTime + .05; this.sched = T;
+    clearInterval(this.timer); this.timer = setInterval(() => this.tick(), 25); this.tick();
+  }
+  tick() {
+    if (!this.on) return; const now = this.ctx.currentTime, ahead = now + .18;
+    const songAhead = this.songAt + (ahead - this.ctxAt) * this.rate;
+    if (songAhead > this.sched) { scheduleSong(this.ctx, this.bus, this.sched, songAhead, this.ctxAt + (this.sched - this.songAt) / this.rate, this.rate, this.total); this.sched = songAhead; }
+  }
+  stop() { this.on = false; clearInterval(this.timer); if (this.bus) { const b = this.bus; b.gain.setTargetAtTime(0, this.ctx.currentTime, .02); setTimeout(() => b.disconnect(), 200); this.bus = null; } }
+}
+async function renderAudioWav(total, sr = 32000) {
+  const ctx = new OfflineAudioContext(1, Math.ceil((total + .3) * sr), sr);
+  const m = ctx.createGain(); m.gain.value = 1.0; const comp = ctx.createDynamicsCompressor(); m.connect(comp); comp.connect(ctx.destination);
+  scheduleSong(ctx, m, 0, total, 0, 1, total);
+  const buf = await ctx.startRendering(), d = buf.getChannelData(0);
+  const n = d.length, ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab);
+  const ws = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  ws(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); ws(8, 'WAVE'); ws(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); ws(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, d[i])) * 32767, true);
+  let bin = ''; const u8 = new Uint8Array(ab); for (let i = 0; i < u8.length; i += 32768) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 32768));
+  return btoa(bin);
+}
+
+// ---------- slide helpers ----------
+const SAFE_B = 314; // keep key content above Instagram's caption area
+const fit = (str, font, maxW, maxS = 8) => { for (let s = maxS; s >= .5; s -= .25) if (tw(str, font, s) <= maxW) return s; return .5; };
+function label(g, text, y = 20, t0 = .1) {
+  const { fb, lt, th } = g, cps = 38, s = typed(text, lt, t0, cps);
+  scrim(fb, 6, y - 6, Math.min(W - 12, tw(text, 'S') + 20), 14, C.ink, .75);
+  drawText(fb, s, 12, y, { font: 'S', col: th.hi });
+  if (lt - t0 < text.length / cps + .5 && Math.floor(lt * 7) % 2 === 0) fb.rect(12 + tw(s, 'S') + 2, y - 1, 4, 7, th.hi);
+}
+function paraT(fb, str, x, y, maxW, lt, t0, o = {}) {
+  const s = o.s || 1, font = o.font || 'T', cps = o.cps || 32, lh = o.lh || lineH(font, s), k = kOf(font, s) / R;
+  const lines = wrap(str, font, s, maxW), n = Math.floor((lt - t0) * cps), total = str.length;
+  if (n <= 0) return lines.length * lh;
+  let used = 0;
+  lines.forEach((l, li) => {
+    const take = Math.max(0, Math.min(l.length, n - used)); used += l.length + 1; if (take <= 0) return;
+    const sub = l.slice(0, take), x0 = o.al === 'c' ? Math.round(x - tw(l, font, s) / 2) : x;
+    drawText(fb, sub, x0, y + li * lh, { font, s, col: o.col ?? C.white, sh: o.sh, shx: 1, shy: 1, fx: o.fx });
+    const typing = n < total + 8;
+    if (typing && take < l.length + 1 && (n - (used - l.length - 1)) <= l.length && Math.floor(lt * 8) % 2 === 0) fb.rect(x0 + tw(sub, font, s) + 1.5, y + li * lh - k, 3 * k, capH(font, s) + 2 * k, o.cur ?? (o.col ?? C.white));
+  });
+  return lines.length * lh;
+}
+function rich(fb, parts, x, y, o = {}) {
+  const font = o.font || 'T', s = o.s || 1, gap = s * (o.gap ?? 1);
+  const tot = parts.reduce((a, [t]) => a + tw(t, font, s) + gap, -gap);
+  let cx = o.al === 'c' ? Math.round(x - tot / 2) : o.al === 'r' ? Math.round(x - tot) : x;
+  parts.forEach(([t, c], k) => { drawText(fb, t, cx, y, { font, s, col: c, fx: o.fx, sh: o.sh }); cx += tw(t, font, s) + gap; });
+  return tot;
+}
+function richParaT(fb, segs, x, y, maxW, lt, t0, o = {}) {
+  const font = o.font || 'T', s = o.s || 1, cps = o.cps || 40, lh = o.lh || lineH(font, s), sp = FONTS[font].g[' '][0] * kOf(font, s) / R;
+  const words = []; segs.forEach(([t, c]) => t.split(' ').forEach(w => { if (w) words.push([w, c]); }));
+  const lines = []; let cur = [], cw = 0;
+  for (const [w, c] of words) { const ww = tw(w, font, s), add = cur.length ? sp + ww : ww; if (cur.length && cw + add > maxW) { lines.push([cur, cw]); cur = [[w, c, ww]]; cw = ww; } else { cur.push([w, c, ww]); cw += add; } }
+  if (cur.length) lines.push([cur, cw]);
+  let n = Math.floor((lt - t0) * cps); if (n <= 0) return lines.length * lh;
+  lines.forEach(([ws, lw], li) => { let cx = o.al === 'c' ? x - lw / 2 : x; for (const [w, c, ww] of ws) { if (n <= 0) return; drawText(fb, w.slice(0, Math.min(w.length, n)), cx, y + li * lh, { font, s, col: c, sh: o.sh }); n -= w.length + 1; cx += ww + sp; } });
+  return lines.length * lh;
+}
+function marquee(fb, text, y, s, speed, lt, col, o = {}) {
+  const gap = o.gap ?? 4 * s, w = tw(text, 'D', s) + gap; let off = ((lt * speed) % w + w) % w; if (speed < 0) off = off - w;
+  for (let x = -off - (speed < 0 ? 0 : 0); x < W + w; x += w) drawText(fb, text, x, y, { font: 'D', s, col, ext: o.ext, extc: o.extc });
+}
+function stamp(fb, lt, t0, draw) { // pixel "slam": draws at 2x-ish offset for 2 frames then settles
+  const t = lt - t0; if (t < 0) return false; const k = t < .05 ? 3 : t < .1 ? 2 : 1; draw(k); return true;
+}
+function card(fb, x, y, w, h, fill, border, bw = 1) { fb.chamfer(x - bw, y - bw, w + 2 * bw, h + 2 * bw, border); fb.chamfer(x, y, w, h, fill); }
+function checkMark(fb, x, y, c) { fb.px(x, y + 2, c); fb.px(x + 1, y + 3, c); fb.px(x + 2, y + 2, c); fb.px(x + 3, y + 1, c); fb.px(x + 4, y, c); }
+const UP = s => String(s).toUpperCase();
+const STATUS_NAME = { married: 'MARRIED', long_distance: 'LONG DISTANCE', love_triangle: 'LOVE TRIANGLE', open_relationship: 'OPEN RELATIONSHIP', situationship: 'SITUATIONSHIP', talking_stage: 'TALKING STAGE' };
+const GENRE_Q = {
+  debugging: "you don't write code. you negotiate with it.", building: 'ship first. ask claude later.', writing: 'ghostwriter? never heard of her.',
+  research: 'tabs open: yes.', learning: "asking 'why' like a 4-year-old with a gpu.", data: 'you plotted things. some of them were data.',
+  design: 'pushing pixels. respect.', refactoring: 'renaming variables is self-care.', devops: "it works on claude's machine.", planning: 'planning to plan. elite.',
+};
+const TOOL_INFO = {
+  Bash: ['BASH', SPR.term, 'rm -rf energy'], Edit: ['EDIT', SPR.pencil, 'changes one line, breaks three'], Read: ['READ', SPR.eye, 'reads the docs (unlike you)'],
+  Grep: ['GREP', SPR.glass, 'finds everything but your keys'], Glob: ['GLOB', SPR.glass, 'knows where every file is'], Write: ['WRITE', SPR.page, "makes files you'll never open"],
+  Task: ['TASK', SPR.bot, 'delegates like a middle manager'], WebSearch: ['WEB SEARCH', SPR.globeS, "googles so you don't have to"], WebFetch: ['WEB FETCH', SPR.globeS, 'reads the internet, skims you'],
+  TodoWrite: ['TODO', SPR.page, 'makes a list. does 40% of it'], MultiEdit: ['MULTIEDIT', SPR.pencil, 'edits in bulk. regrets in bulk'], NotebookEdit: ['NOTEBOOK', SPR.page, 'jupyter? i hardly know her'],
+  MCP: ['MCP', SPR.bot, 'plugged into everything'],
+};
+const SUP = {
+  night_owl: ['NIGHT OWL', SPR.moon, 'lav'], early_bird: ['EARLY BIRD (UNWELL)', SPR.sun, 'gold'], weekend_warrior: ['WEEKEND WARRIOR', SPR.star, 'lime'],
+  interrupter: ['THE INTERRUPTER', SPR.warn, 'coral'], yes_man: ['YES-MAN', SPR.star, 'aqua'], novelist: ['THE NOVELIST', SPR.page, 'cream'],
+  polite: ['SUSPICIOUSLY POLITE', SPR.heart, 'pink'], rage: ['RAGE TYPER', SPR.skull, 'red'], goblin: ['SCREENSHOT GOBLIN', SPR.eye, 'emerald'],
+  clear: ['/CLEAR ADDICT', SPR.term, 'aqua'], streak: ['STREAK MACHINE', SPR.star, 'gold'], manager: ['MIDDLE MANAGER', SPR.bot, 'lav'], demolition: ['DEMOLITION EXPERT', SPR.skull, 'coral'],
+};
+const CHUD_JOKES = [
+  ["calls their to-do list a 'roadmap.'", 'there is no road.'], ["has 'founder' in their bio.", 'founder of nothing.'], ["says 'we' when it's just them", 'and claude.'],
+  ['owns a $300 keyboard.', "uses it to type 'continue.'"], ['thinks prompting counts as cardio.', ''], ['has 14 side projects.', "all named 'v2'."],
+  ["put 'AI engineer' on linkedin", 'after one tutorial.'], ['has opinions about tabs vs spaces.', 'has never shipped.'], ['tells people they "vibe code."', 'to their face.'],
+];
+
+const STYLE_OF = a => a >= 60 ? 'BOOMER-CORE' : a >= 45 ? 'EMAIL VOICE' : a >= 32 ? 'TIRED MILLENNIAL' : a >= 22 ? 'CHRONICALLY ONLINE' : 'IPAD KID';
+const STYLE_PHRASE = { 'IPAD KID': 'an ipad kid', 'CHRONICALLY ONLINE': 'someone chronically online', 'TIRED MILLENNIAL': 'a tired millennial', 'EMAIL VOICE': 'a work email', 'BOOMER-CORE': 'a boomer' };
+const REASON_PHRASE = { lowercase: 'all lowercase', slang: "'bro' every other prompt", swears: 'casual swearing', please: "'please' every time", thanks: "'thank you' every time", formal: "'kind regards' sign-offs" };
+const SLIDES = [];
+const S = o => SLIDES.push(o);
+
+// 1 ─ cover
+S({ id: 'cover', name: 'Cover', dur: 5.6, theme: 'clay', tin: 'iris', reel: true, draw(g) {
+  const { fb, lt, th } = g;
+  bg(fb, th, lt, { mode: 'topo', kick: g.kick, cell: 3, n: 7 });
+  const rv = E.inQ(prog(lt, .25, 1.0));
+  if (rv < 1) { // wrapping paper tears away pixel-block by pixel-block
+    for (let j = 0; j < H; j += 4) for (let i = 0; i < W; i += 4) {
+      const cut = hash(i >> 2, j >> 2, 5) * .7 + (1 - Math.hypot(i - W / 2, (j - H / 2) * .6) / 190) * .3;
+      if (cut < rv) continue;
+      const stripe = ((i + j) >> 3) % 2;
+      fb.rect(i, j, 4, 4, stripe ? C.coral : C.clay); if (((i + j) >> 2) % 8 === 0) fb.rect(i + 1, j + 1, 2, 2, C.cream);
+    }
+    const sp2 = E.inC(prog(lt, .05, .55)) * 260;
+    fb.rect(W / 2 - 10, -sp2, 20, H / 2, C.lime); fb.rect(W / 2 - 10, H / 2 + sp2, 20, H / 2, C.lime);
+    fb.rect(0 - sp2, H / 2 - 10, W / 2, 20, C.lime); fb.rect(W / 2 + sp2, H / 2 - 10, W / 2, 20, C.lime);
+    for (let q = 0; q < 2; q++) { fb.rect(W / 2 - 10 + q * 17, -sp2, 3, H / 2, hex('9fbf3a')); fb.rect(W / 2 - 10 + q * 17, H / 2 + sp2, 3, H / 2, hex('9fbf3a')); }
+    if (lt < .1) { fb.circle(W / 2, H / 2, 14, C.lime); fb.ring(W / 2, H / 2, 14, hex('9fbf3a'), 2); fb.circle(W / 2 - 18, H / 2 - 6, 9, C.lime); fb.circle(W / 2 + 18, H / 2 - 6, 9, C.lime); }
+  }
+  const sp = prog(lt, .25, .45);
+  if (sp > 0) { const s = sp < 1 ? [1, 2, 3, 5, 6, 5][Math.min(5, Math.floor(sp * 6))] : 5 + (g.kick > .55 ? 1 : 0); sprite(fb, SPR.spark, W / 2, 78 - s * 3.5, s, { a: th.hi, b: C.white }, { al: 'c' }); }
+  sparkles(fb, lt, 20, 40, W - 40, 80, 8, C.white, 2);
+  const y1 = 122, ext = th.bg[3];
+  const wv = lt > 2.6 ? FX.wave(lt, 1, 6) : null;
+  drawText(fb, 'CLAUDE', W / 2, y1, { font: 'D', s: 4, al: 'c', col: C.white, ext: 3, extc: ext, fx: fxChain(FX.assemble(lt, .45, .8, 90, 1), wv) });
+  drawText(fb, 'WRAPPED', W / 2, y1 + 32, { font: 'D', s: 4, al: 'c', col: gradY([C.coral2, C.coral, C.clay], glyphs('WRAPPED', 'D')), ext: 3, extc: ext, fx: fxChain(FX.rain(lt, .95, .7, .45), wv) });
+  odometer(fb, 2026, W / 2, y1 + 70, { font: 'D', s: 7, str: String(g.d.year || 2026), al: 'c', lt, t0: 1.35, dur: 1.2, col: th.hi, ext: 4, extc: th.bg[2] });
+  paraT(fb, 'your year of outsourcing your brain, unwrapped.', W / 2, y1 + 128, 196, lt, 2.8, { al: 'c', s: 2, col: C.white, cps: 30, sh: C.ink });
+  if (lt > .4) eq(fb, 18, 376, 180, 50 * E.outC(prog(lt, .4, 1)), lt, g.kick, [C.coral, C.coral2, th.hi, C.white]);
+  g.sh = shakeOff(lt, [[2.55, 4]]); g.flash = flashAt(lt, [2.55], .1) * .5;
+  if (lt > 2.55 && lt < 2.75) g.glitch = .6;
+} });
+
+// 2 ─ intro prompt
+S({ id: 'intro', name: 'Intro prompt', dur: 6.2, theme: 'ice', tin: 'glitch', draw(g) {
+  const { fb, lt, th, d } = g, f = d.first || {};
+  bg(fb, th, lt, { mode: 'lines', cell: 2, rv: E.outC(prog(lt, 0, .8)), dim: .25 });
+  label(g, 'INTRO PROMPT');
+  drawText(fb, 'your 2026 began', W / 2, 50, { font: 'T', s: 2, al: 'c', col: C.ice, fx: FX.rise(lt, .25), sh: C.ink });
+  const ds = dateStr(f.date || '2026-01-01');
+  drawText(fb, ds, W / 2, 72, { font: 'D', s: fit(ds, 'D', 196, 6), al: 'c', col: C.white, ext: 3, extc: th.bg[3], fx: FX.assemble(lt, .5, .7, 70, 4) });
+  odometer(fb, 0, W / 2, 116, { font: 'D', s: 3, str: timeStr(f.time || '00:00'), al: 'c', lt, t0: 1.1, dur: .9, col: th.hi, ext: 2, extc: th.bg[2] });
+  // terminal window with the first prompt of the year, typed out in full
+  const text = f.text || '[first prompt hidden]', big = text.length <= 64, ts = big ? 2 : 1, lh = lineH('T', ts);
+  const lines = wrap(text, 'T', ts, 166), wh = 26 + lines.length * lh + 6, wy0 = 148;
+  const drop = (1 - E.outBounce(prog(lt, 1.9, .7))) * -300, cps = Math.max(18, text.length / 2.2), tDone = 2.6 + text.length / cps;
+  let bottom = wy0 + wh;
+  if (lt > 1.9) {
+    const y = Math.round(wy0 + drop);
+    card(fb, 12, y, 192, wh, hex('0d0d10'), C.ice, 1);
+    fb.rect(12, y, 192, 10, C.char2); [C.coral, C.gold, C.lime].forEach((c, k) => fb.rect(17 + k * 6, y + 3, 3, 3, c));
+    drawText(fb, 'claude — ' + dateStr(f.date || '2026-01-01').toLowerCase(), W / 2, y + 3, { font: 'T', al: 'c', col: C.dim });
+    drawText(fb, '>', 18, y + 18, { font: 'T', s: ts, col: C.lime });
+    const n = Math.floor((lt - 2.6) * cps); let used = 0, endX = 30, endY = y + 18;
+    lines.forEach((l, k) => { const take = Math.max(0, Math.min(l.length, n - used)); used += l.length + 1; if (take > 0) { const sub = l.slice(0, take); drawText(fb, sub, 30, y + 18 + k * lh, { font: 'T', s: ts, col: f.text ? C.white : C.dim }); endX = 30 + tw(sub, 'T', ts) + 2; endY = y + 18 + k * lh; } });
+    if ((lt < tDone || Math.floor(lt * 3) % 2 === 0)) fb.rect(endX, endY - 1, 3 * ts, capH('T', ts) + 2, C.lime);
+    if (lt > tDone && lt < tDone + .12) g.flash = .25;
+  }
+  const h = +(f.time || '0:0').split(':')[0];
+  const q = h < 5 ? 'normal people were asleep.' : h < 9 ? 'up before the sun. unwell.' : h < 18 ? 'during business hours. like a hostage.' : 'prime time. netflix lost.';
+  if (lt > tDone + .2) scrim(fb, 8, bottom + 6, 200, 40, C.ink, .8);
+  paraT(fb, q, W / 2, bottom + 14, 190, lt, tDone + .3, { al: 'c', s: 1, col: C.ice, sh: C.ink });
+  paraT(fb, "(it was all downhill from there.)", W / 2, bottom + 30, 190, lt, tDone + 1.1, { al: 'c', s: 1, col: C.dim });
+} });
+
+// 3 ─ the big number
+S({ id: 'number', name: 'Total prompts', dur: 6, theme: 'lava', tin: 'flood', reel: true, draw(g) {
+  const { fb, lt, th, d } = g, t = d.totals;
+  bg(fb, th, lt, { mode: 'topo', kick: g.kick, cell: 3, calm: 1.25 });
+  marquee(fb, 'PROMPTS', 24, 9, 36, lt, th.hi, { ext: 4, extc: hex('4b5a1c') });
+  fb.rect(0, 312, W, 72, th.bg[6]); marquee(fb, 'CLAUDE', 322, 9, -30, lt, th.bg[7], { ext: 3, extc: th.bg[5] });
+  for (let k = 0; k < 6; k++) { const x = Math.floor(hash(k, Math.floor(lt * 3)) * W), y = 312 + Math.floor(hash(k, 9, Math.floor(lt * 3)) * 60); fb.rect(x, y, 10 + hash(k, 2) * 30, 6, C.ink); }
+  scrim(fb, 8, 96, 200, 186, C.ink, .6);
+  paraT(fb, 'THIS YEAR, YOU SENT CLAUDE', W / 2, 108, 200, lt, .2, { font: 'S', al: 'c', col: C.white, cps: 40 });
+  const str = fmt(t.prompts), s = fit(str, 'D', 190, 7), G = glyphs(str, 'D');
+  const o = odometer(fb, t.prompts, W / 2, 128, { font: 'D', s, str, al: 'c', lt, t0: .7, dur: 1.6, col: gradY([C.lav, C.lav, C.lime, C.lime], G), col2: C.lav, ext: 4, extc: th.bg[3] });
+  drawText(fb, 'prompts', W / 2, 136 + 5 * s, { font: 'T', s: 3, al: 'c', col: th.hi, fx: FX.pop(lt, 2.4), sh: C.ink });
+  const L = 166 + 5 * s;
+  rich(fb, [['across', C.white], [fmt(t.sessions), th.hi], ['sessions', C.white]], W / 2, L, { al: 'c', s: 2, gap: 3, fx: FX.rise(lt, 2.8, .4, .015) });
+  rich(fb, [['on', C.white], [fmt(t.days), th.hi], ['different days', C.white]], W / 2, L + 20, { al: 'c', s: 2, gap: 3, fx: FX.rise(lt, 3.0, .4, .015) });
+  const pd = Math.round(t.prompts / Math.max(1, t.days));
+  paraT(fb, pd >= 8 ? `that's ${pd} a day. your mom got a 'k'.` : `that's ${pd} a day. pacing yourself. respect.`, W / 2, L + 44, 190, lt, 3.6, { al: 'c', col: C.ice, sh: C.ink });
+  confetti(fb, lt, 2.3, { x: W / 2, y: 150, n: 70, seed: 21, sp: 170, cols: [C.lime, C.lav, C.white, C.hot] });
+  g.sh = shakeOff(lt, [[2.3, 5]]); g.flash = flashAt(lt, [2.3]) * .4;
+} });
+
+// 4 ─ words
+S({ id: 'words', name: 'Word count', dur: 6.4, theme: 'acid', tin: 'blinds', when: d => d.totals.words_out > 0, draw(g) {
+  const { fb, lt, th, d } = g, t = d.totals;
+  bg(fb, th, lt, { mode: 'rings', cx: .5, cy: 1.05, kick: g.kick, cell: 4, dim: .35 });
+  label(g, 'WORD COUNT');
+  const base = 288, maxH = 300, ratio = t.words_in / Math.max(1, t.words_out);
+  const yourH = Math.max(6, Math.round(150 * Math.min(1, ratio))) * E.outBack(prog(lt, .9, .5));
+  const cl = E.inQ(prog(lt, 1.5, 1.6)) * (maxH + 80);
+  const brick = (x, w, h, c1, c2) => { for (let y = 0; y < h; y += 4) { const yy = base - y - 4; fb.rect(x, yy, w, 3, (y / 4) % 2 ? c1 : c2); fb.rect(x + ((y / 4) % 2 ? 6 : 12), yy, 1, 3, C.ink); } };
+  brick(30, 46, yourH, th.bg[5], th.bg[6]);
+  brick(128, 62, cl, C.coral, C.clay);
+  if (cl > maxH) { confetti(fb, lt, 2.6, { x: 159, y: 10, n: 50, cols: [C.coral, C.clay, C.coral2], sp: 160, up: 20, seed: 4 }); }
+  drawText(fb, 'YOU', 53, base + 8, { font: 'S', al: 'c', col: C.white });
+  drawText(fb, 'CLAUDE', 159, base + 8, { font: 'S', al: 'c', col: C.white });
+  scrim(fb, 8, 34, 200, 46, C.ink, .7);
+  drawText(fb, 'YOU TYPED', 56, 40, { font: 'S', al: 'c', col: C.ice });
+  odometer(fb, t.words_in, 56, 52, { font: 'D', s: 2, str: fmtShort(t.words_in), al: 'c', lt, t0: .4, dur: 1, col: th.hi });
+  drawText(fb, 'CLAUDE TYPED', 158, 40, { font: 'S', al: 'c', col: C.ice });
+  odometer(fb, t.words_out, 158, 52, { font: 'D', s: 2, str: fmtShort(t.words_out), al: 'c', lt, t0: 1.6, dur: 1.4, col: C.coral });
+  drawText(fb, 'words', 56, 68, { font: 'T', al: 'c', col: C.dim }); drawText(fb, 'words', 158, 68, { font: 'T', al: 'c', col: C.dim });
+  if (lt > 3.2) {
+    scrim(fb, 8, 92, 200, 70, C.ink, .8);
+    const r = Math.max(1, Math.round(t.words_out / Math.max(1, t.words_in)));
+    rich(fb, [['claude wrote', C.white], [r + 'x', th.hi], ['more', C.white]], W / 2, 100, { al: 'c', s: 2, gap: 2, fx: FX.rise(lt, 3.2) });
+    const nov = Math.round(t.words_out / 90000);
+    paraT(fb, nov >= 2 ? `that's ${nov} novels. you read 0 of them.` : `that's ${fmt(Math.round(t.words_out / 275))} pages. you skimmed all of them.`, W / 2, 124, 190, lt, 3.8, { al: 'c', col: C.ice });
+    paraT(fb, '(skimmed: all)', W / 2, 140, 190, lt, 5.0, { al: 'c', col: C.dim });
+  }
+  g.sh = shakeOff(lt, [[2.6, 6, .6], [1.4, 2]]);
+} });
+
+// 5 ─ relationship status
+S({ id: 'status', name: 'Relationship status', dur: 7, theme: 'bloom', tin: 'dither', reel: true, draw(g) {
+  const { fb, lt, th, d } = g, st = d.status, key = st.key, name = STATUS_NAME[key] || 'COMPLICATED';
+  bg(fb, th, lt, { mode: 'heat', kick: g.kick, cell: 3 });
+  label(g, 'RELATIONSHIP STATUS');
+  for (let k = 0; k < 14; k++) { const per = 3 + hash(k, 1) * 2, ph = ((lt + hash(k, 2) * per) % per) / per, x = 20 + hash(k, 3) * 176 + Math.sin(lt * 2 + k) * 6, y = H + 10 - ph * (H - 60); sprite(fb, SPR.heart, x, y, 1 + (k % 3 === 0 ? 1 : 0), { a: mix(C.hot, C.ink, ph * .6), b: mix(th.bg[6], C.ink, ph * .6) }); }
+  const hs = 4 + (g.kick > .5 ? 1 : 0) + (lt > 3.3 && lt < 3.6 ? 2 : 0);
+  sprite(fb, SPR.heart, W / 2, 56 - hs * 3, hs, { a: C.white, b: C.hot }, { al: 'c' });
+  const list = ['SINGLE', "IT'S COMPLICATED", 'MARRIED', 'LONG DISTANCE', 'LOVE TRIANGLE', 'SITUATIONSHIP', 'OPEN RELATIONSHIP', 'TALKING STAGE', 'ENGAGED (TO A BUG)'];
+  const ti = list.indexOf(name) < 0 ? 2 : list.indexOf(name), L = list.length, spins = 4;
+  const p = E.outQu(prog(lt, .7, 2.6)), pos = (ti + L * spins) * p, wy = 102, wh = 48;
+  card(fb, 14, wy, 188, wh, C.ink, C.white, 2);
+  fb.clip = [14, wy, 202, wy + wh];
+  const base = Math.floor(pos), fr = pos - base;
+  for (let k = -1; k <= 2; k++) { const idx = ((base + k) % L + L) % L, yy = wy + wh / 2 - 5 + (k - fr) * 28; const s = fit(list[idx], 'D', 176, 2); drawText(fb, list[idx], W / 2, Math.round(yy + (2 - s) * 2), { font: 'D', s, al: 'c', col: Math.abs(k - fr) < .3 ? C.white : C.dim }); }
+  fb.clip = null;
+  fb.rect(14, wy + wh / 2 - 12, 4, 2, th.hi); fb.rect(198, wy + wh / 2 - 12, 4, 2, th.hi);
+  const landed = lt > 3.3;
+  if (landed) {
+    const ls = name.split(' '), big = fit(name, 'D', 196, 5);
+    const lines = big >= 3 ? [name] : ls.length > 1 ? [ls.slice(0, Math.ceil(ls.length / 2)).join(' '), ls.slice(Math.ceil(ls.length / 2)).join(' ')] : [name];
+    lines.forEach((l, k) => { const s2 = fit(l, 'D', 196, 5); drawText(fb, l, W / 2, 166 + k * (s2 * 5 + 8), { font: 'D', s: s2, al: 'c', col: gradY([C.white, th.hi, th.hi], glyphs(l, 'D')), ext: 3, extc: th.bg[3], fx: FX.assemble(lt, 3.3, .45, 50, 6 + k, .2) }); });
+    confetti(fb, lt, 3.35, { x: W / 2, y: 126, n: 70, spr: SPR.spark2, seed: 2, cols: [C.hot, C.lime, C.white, C.lav] });
+  }
+  const q = {
+    married: [`you showed up on ${st.active_pct}% of days.`, 'claude should be on your lease.'],
+    long_distance: ['long sessions. long silences.', 'you only call when you need something.'],
+    love_triangle: st.triangle ? [`split ${st.triangle[2]}/${100 - st.triangle[2]} between ${st.triangle[0].toLowerCase()} and ${st.triangle[1].toLowerCase()}.`, 'everyone knows. nobody says anything.'] : ['two models. one you.', 'everyone knows. nobody says anything.'],
+    open_relationship: [`${st.projects} different projects.`, 'commitment is a spectrum, apparently.'],
+    situationship: [`median session: ${st.median_session} prompts.`, 'you ghost claude more than you admit.'],
+    talking_stage: [`only ${d.totals.days} days in.`, "still sending 'haha' and seeing where it goes."],
+  }[key] || ['it\'s complicated.', ''];
+  if (lt > 4.1) scrim(fb, 10, 236, 196, 46, C.ink, .8);
+  paraT(fb, q[0], W / 2, 244, 186, lt, 4.2, { al: 'c', col: C.white });
+  paraT(fb, q[1], W / 2, 262, 186, lt, 5.0, { al: 'c', col: th.hi });
+  g.sh = shakeOff(lt, [[3.3, 6]]); g.flash = flashAt(lt, [3.3], .15) * .7; g.flashCol = C.hot;
+  if (lt > 3.3 && lt < 3.42) g.rgb = 2;
+} });
+
+// 6 ─ prompting age (vs your real age)
+S({ id: 'age', name: 'Prompting age', dur: 7.2, theme: 'ember', tin: 'pixelate', reel: true, draw(g) {
+  const { fb, lt, th, d } = g, a = d.age.value, real = d.age.real, style = STYLE_OF(a);
+  bg(fb, th, lt, { mode: 'flow', kick: g.kick, cell: 3 });
+  label(g, 'PROMPTING AGE');
+  drawText(fb, 'you prompt like a', W / 2, 46, { font: 'T', s: 2, al: 'c', col: C.white, fx: FX.rise(lt, .3), sh: C.ink });
+  const land = 2.0;
+  if (lt > .6 && lt < land) { const r = 11 + Math.floor(hash(Math.floor(lt * 16), 3) * 79); drawText(fb, String(r), W / 2, 70, { font: 'D', s: 9, al: 'c', col: C.dim, ext: 3, extc: th.bg[2], fx: FX.glitch(lt, 1.5) }); }
+  if (lt >= land) drawText(fb, String(a), W / 2, 70, { font: 'D', s: 9, al: 'c', col: gradY([C.white, th.hi, th.hi], glyphs(String(a), 'D')), ext: 4, extc: th.bg[3], fx: lt - land < .25 ? (i => [0, -Math.round(Math.sin((lt - land) / .25 * Math.PI) * 6)]) : FX.wave(lt, 1, 4) });
+  drawText(fb, 'YEAR-OLD', W / 2, 124, { font: 'D', s: 2, al: 'c', col: C.white, fx: FX.pop(lt, 2.2), sh: C.ink });
+  const diff = real ? a - real : 0;
+  let gapTxt = '', q;
+  if (real) {
+    if (Math.abs(diff) <= 3) { gapTxt = 'RIGHT ON YOUR AGE'; q = 'you prompt your age. boring, but healthy.'; }
+    else if (diff < 0) { gapTxt = `${-diff} YRS YOUNGER THAN YOU`; q = diff <= -15 ? "you've regressed to the ipad era." : diff <= -8 ? 'basically a teenager with a credit card.' : 'a little immature. we respect it.'; }
+    else { gapTxt = `${diff} YRS OLDER THAN YOU`; q = diff >= 30 ? 'you prompt like you have a pension.' : diff >= 15 ? "you sign off like it's a fax." : "slightly too polite. it's fine."; }
+    // the discrepancy ruler: your real age vs. how you prompt
+    const rp = prog(lt, 2.4, .4);
+    if (rp > 0) {
+      const ax = v => 24 + clamp((v - 10) / 70) * 168, xr = Math.round(ax(real)), xp = Math.round(ax(a)), yA = 164 + Math.round((1 - E.outC(rp)) * 30);
+      scrim(fb, 8, yA - 24, 200, 54, C.ink, .8 * rp);
+      fb.rect(24, yA, 168, 1, C.dim); for (let v = 10; v <= 80; v += 10) fb.rect(ax(v), yA - 1, 1, 3, C.dim);
+      const gp = E.outC(prog(lt, 2.9, .6)), xe = Math.round(lerp(xr, xp, gp));
+      fb.rect(Math.min(xr, xe), yA - 1, Math.abs(xe - xr) + 1, 3, C.coral);
+      for (let k = 0; k < 4; k++) fb.rect(xr - k, yA - 3 - k, 2 * k + 1, 1, C.white);
+      const lr = 'YOU: ' + real, lx = clamp(xr, 6 + tw(lr, 'S') / 2, W - 6 - tw(lr, 'S') / 2);
+      drawText(fb, lr, lx, yA - 16, { font: 'S', al: 'c', col: C.white });
+      if (gp > 0) { for (let k = 0; k < 4; k++) fb.rect(xe - k, yA + 2 + k, 2 * k + 1, 1, th.hi); const lp = 'PROMPTS: ' + a, px2 = clamp(xe, 6 + tw(lp, 'S') / 2, W - 6 - tw(lp, 'S') / 2); drawText(fb, lp, px2, yA + 9, { font: 'S', al: 'c', col: th.hi }); }
+      if (lt > 3.4) drawText(fb, gapTxt, W / 2, yA + 22, { font: 'D', s: fit(gapTxt, 'D', 196, 1.4), al: 'c', col: C.coral, fx: FX.assemble(lt, 3.4, .4, 40, 9, .2) });
+    }
+  } else q = a >= 55 ? "you prompt like you're writing to your bank." : a >= 40 ? 'you prompt like a linkedin post.' : a >= 28 ? 'you prompt like a tired millennial on deadline.' : a >= 18 ? "you prompt like you're texting under the desk." : 'you prompt like a 12-year-old on discord. respectfully.';
+  // ID card
+  const cy0 = real ? 200 : 148, tc = real ? 3.9 : 2.5, cy = Math.round(cy0 + (1 - E.outBack(prog(lt, tc, .5))) * 260);
+  if (lt > tc) {
+    card(fb, 14, cy, 188, 102, C.paper, C.ink, 1);
+    fb.rect(14, cy, 188, 12, C.coral); drawText(fb, 'PROMPTER ID', 20, cy + 3, { font: 'S', col: C.ink }); drawText(fb, '#' + (d.twin?.code || '0000'), 196, cy + 3, { font: 'T', al: 'r', col: C.ink });
+    fb.rect(20, cy + 16, 40, 44, hex('d9cdb5'));
+    const hair = a >= 55 ? hex('cfcfcf') : a >= 35 ? hex('6b4a2e') : hex('2a2018');
+    sprite(fb, SPR.you, 24, cy + 22, 2, { a: C.ink, b: hex('e9b98f'), c: C.ink, e: hex('9a5b45'), g: a < 25 ? C.lime : C.cobalt });
+    fb.rect(28, cy + 21, 24, 4, hair);
+    if (a >= 45) { fb.frame(29, cy + 28, 7, 5, C.ink); fb.frame(39, cy + 28, 7, 5, C.ink); fb.rect(36, cy + 30, 3, 1, C.ink); }
+    if (a < 25) { fb.rect(26, cy + 18, 28, 5, C.coral); fb.rect(50, cy + 21, 8, 3, C.coral); }
+    if (real) { drawText(fb, 'AGE', 68, cy + 17, { font: 'S', col: C.grey }); drawText(fb, String(real), 68, cy + 27, { font: 'D', s: 1.4, col: C.ink }); drawText(fb, 'PROMPTS LIKE', 108, cy + 17, { font: 'S', col: C.grey }); drawText(fb, String(a), 108, cy + 27, { font: 'D', s: 1.4, col: C.red }); }
+    else { drawText(fb, 'PROMPT AGE', 68, cy + 17, { font: 'S', col: C.grey }); drawText(fb, String(a), 68, cy + 27, { font: 'D', s: 1.4, col: C.ink }); }
+    drawText(fb, 'STYLE', 68, cy + 41, { font: 'S', col: C.grey }); drawText(fb, style, 68, cy + 50, { font: 'T', col: C.ink });
+    const R2 = { please: n => `${fmt(n)} 'please's`, thanks: n => `${fmt(n)} thank-yous`, formal: n => `${fmt(n)} 'kind regards' energy`, slang: n => `${fmt(n)} 'bro / rn / lol's`, lowercase: n => `${fmt(n)} prompts in all lowercase`, swears: n => `${fmt(n)} swears (claude forgives you)` };
+    (d.age.reasons || []).slice(0, 3).forEach((r, k) => { const s = '- ' + (R2[r.k] ? R2[r.k](r.n) : r.k); drawText(fb, typed(s, lt, tc + .5 + k * .4, 40), 20, cy + 66 + k * 10, { font: 'T', col: C.ink }); });
+    if (!(d.age.reasons || []).length) drawText(fb, typed('- vibes', lt, tc + .5, 30), 20, cy + 66, { font: 'T', col: C.ink });
+    stamp(fb, lt, tc + 1.8, k => { const s2 = [1.4, 2, 2.8][k - 1], tx = 'VERIFIED', wdt = tw(tx, 'D', s2) + 8, x = Math.round(196 - wdt), y = cy + 44 - (k - 1) * 3; fb.rect(x, y - 3, wdt, capH('D', s2) + 6, C.paper); fb.frame(x, y - 3, wdt, capH('D', s2) + 6, C.red, 1); drawText(fb, tx, x + 4, y, { font: 'D', s: s2, col: C.red }); });
+  }
+  paraT(fb, q, W / 2, real ? 308 : 262, 196, lt, tc + 2.3, { al: 'c', col: C.white, sh: C.ink });
+  g.sh = shakeOff(lt, [[land, 6], [tc + 1.8, 4], [3.4, 3]]); g.flash = flashAt(lt, [land]) * .5;
+  if (lt > land - .1 && lt < land + .08) g.glitch = 1;
+} });
+
+// 7 ─ genres
+S({ id: 'genres', name: 'Top 5 genres', dur: 6, theme: 'ice', tin: 'slide', draw(g) {
+  const { fb, lt, th, d } = g, G = (d.genres || []).slice(0, 5);
+  bg(fb, th, lt, { mode: 'lines', cell: 2, dim: .35 });
+  label(g, 'TOP 5 GENRES');
+  drawText(fb, 'what you actually used claude for', 12, 40, { font: 'T', col: C.ice, fx: FX.type(lt, .3, 40) });
+  const top = Math.max(1, ...G.map(x => x.pct));
+  G.forEach((x, k) => {
+    const y = 64 + k * 42, t0 = .5 + k * .22, p = E.outBack(prog(lt, t0, .55)), nm = UP(x.name);
+    const col = k === 0 ? th.hi : C.white;
+    drawText(fb, String(k + 1), 14, y, { font: 'D', s: 3, col: k === 0 ? th.hi : th.bg[6], ext: 2, extc: th.bg[2], fx: FX.rise(lt, t0 - .1) });
+    drawText(fb, nm, 40, y, { font: 'S', s: 2, col, fx: FX.assemble(lt, t0, .45, 40, k + 9, .2) });
+    const bw = Math.round(clamp(p, 0, 1.2) * 128 * x.pct / top);
+    for (let xx = 0; xx < bw; xx++) for (let yy = 0; yy < 8; yy++) fb.px(40 + xx, y + 15 + yy, bayer(xx, yy) < xx / 140 ? th.bg[7] : th.bg[5]);
+    if (bw > 0) fb.rect(40, y + 15, bw, 1, C.white);
+    drawText(fb, Math.round(x.pct * clamp(p)) + '%', 44 + bw + 2, y + 15, { font: 'T', s: 1, col: col });
+  });
+  if (G.length) {
+    const cp = E.outBounce(prog(lt, 1.9, .6)); if (lt > 1.9) sprite(fb, SPR.crown, 14, Math.round(lerp(-30, 50, cp)), 2, { a: C.gold, b: C.coral });
+    scrim(fb, 10, 278, 196, 28, C.ink, .75);
+    paraT(fb, GENRE_Q[G[0].name] || 'a little bit of everything.', W / 2, 284, 190, lt, 3, { al: 'c', col: th.hi });
+  }
+  g.sh = shakeOff(lt, [[2.5, 3]]);
+} });
+
+// 8 ─ catchphrase
+S({ id: 'catchphrase', name: 'Catchphrase', dur: 6.6, theme: 'lava', tin: 'glitch', reel: true, when: d => (d.catchphrases || []).length > 0, draw(g) {
+  const { fb, lt, th, d } = g, cp = d.catchphrases, P = UP(cp[0].p);
+  bg(fb, th, lt, { mode: 'topo', kick: g.kick, cell: 3, calm: 1.3 });
+  marquee(fb, P + ' ', 22, 10, 42, lt, th.hi, { ext: 4, extc: hex('4b5a1c') });
+  fb.rect(0, 300, W, 84, th.bg[6]); marquee(fb, P + ' ', 312, 10, -34, lt, th.bg[7], { ext: 3, extc: th.bg[5] });
+  for (let k = 0; k < 7; k++) { const f = Math.floor(lt * 4); fb.rect(Math.floor(hash(k, f) * W), 300 + Math.floor(hash(k, 3, f) * 70), 8 + hash(k, f, 1) * 40, 5 + hash(k, 1) * 6, C.ink); }
+  scrim(fb, 6, 86, 204, 206, C.ink, .6);
+  paraT(fb, 'YOUR CATCHPHRASE WAS', W / 2, 96, 200, lt, .25, { font: 'S', al: 'c', col: C.white, cps: 40 });
+  const s = fit(P, 'D', 196, 6), G = glyphs(P, 'D');
+  const gl = (Math.floor(lt * 2) % 3 === 0 && (lt * 2) % 1 < .15) ? FX.glitch(lt, 1.2) : null;
+  drawText(fb, P, W / 2, 114, { font: 'D', s, al: 'c', col: gradY([C.lav, C.lav, th.hi], G), ext: 3, extc: th.bg[3], fx: fxChain(FX.assemble(lt, .7, .8, 80, 12), gl) });
+  const yb = 124 + s * 5;
+  rich(fb, [['you typed it in', C.white], [fmt(cp[0].n), th.hi], ['prompts.', C.white]], W / 2, yb, { al: 'c', s: 2, gap: 2, fx: FX.rise(lt, 1.8, .4, .02) });
+  const mx = Math.max(...cp.map(c => c.n));
+  cp.forEach((c, k) => {
+    const y = yb + 28 + k * 22, t0 = 2.4 + k * .25, p = E.outC(prog(lt, t0, .7));
+    if (lt < t0) return;
+    drawText(fb, String(k + 1), 12, y, { font: 'D', s: 2, col: th.hi });
+    drawText(fb, c.p, 28, y + 2, { font: 'T', col: C.white });
+    const bw = Math.round(p * 84 * c.n / mx);
+    for (let xx = 0; xx < bw; xx++) for (let yy = 0; yy < 9; yy++) fb.px(98 + xx, y + yy, bayer(xx, yy) < xx / 84 ? th.hi : C.lav);
+    drawText(fb, fmt(Math.round(c.n * p)), 204, y + 2, { font: 'T', al: 'r', col: th.hi });
+  });
+  paraT(fb, 'claude has been notified.', W / 2, yb + 96, 190, lt, 3.8, { al: 'c', col: C.dim });
+  g.sh = shakeOff(lt, [[1.5, 3]]);
+} });
+
+// 9 ─ Claude's catchphrase
+S({ id: 'claudesaid', name: "Claude's catchphrase", dur: 6.4, theme: 'clay', tin: 'iris', reel: true, when: d => (d.claude_phrases || []).length > 0, draw(g) {
+  const { fb, lt, th, d } = g;
+  const cps = d.claude_phrases, ph = cps.find(x => /absolutely/i.test(x.p)) || cps[0], n = ph.n;
+  bg(fb, th, lt, { mode: 'rings', cx: .5, cy: .42, kick: g.kick, cell: 3 });
+  label(g, 'MEANWHILE, CLAUDE SAID');
+  const K = Math.min(16, Math.max(3, n)), stamps = [];
+  for (let k = 0; k < K; k++) stamps.push(.6 + 2.6 * (1 - Math.pow(1 - k / K, 2)));
+  const words = UP(ph.p).split(' '), l1 = words.length > 2 ? words.slice(0, words.length - 1).join(' ') : words.join(' '), l2 = words.length > 2 ? words[words.length - 1] : '';
+  const fade = prog(lt, 3.6, .5), cols = [C.white, th.hi, C.coral2, C.ice];
+  let count = 0;
+  stamps.forEach((t0, k) => {
+    if (lt < t0) return; count = k + 1;
+    const bw0 = Math.max(tw(l1, 'S'), tw(l2, 'S')) + 8, x = Math.round(8 + bw0 / 2 + hash(k, 7) * (W - 16 - bw0)), y = 54 + hash(k, 8) * 210, c = cols[k % cols.length];
+    if (hash(k, 77) < fade * 1.2) return;
+    stamp(fb, lt, t0, q => { const bw = Math.max(tw(l1, 'S', q), tw(l2, 'S', q)) + 8, bh = (l2 ? 20 : 11) * q, bx = Math.round(x - bw / 2), by = Math.round(y - bh / 2); fb.rect(bx, by, bw, bh, C.ink); fb.frame(bx, by, bw, bh, c, 1); drawText(fb, l1, x, by + 3 * q, { font: 'S', s: q, al: 'c', col: c }); if (l2) drawText(fb, l2, x, by + 12 * q, { font: 'S', s: q, al: 'c', col: c }); });
+  });
+  const shown = lt > 3.3 ? n : Math.round(n * count / K);
+  if (lt > .6) { scrim(fb, 60, 286, 96, 26, C.ink, .8); drawText(fb, 'x' + fmt(shown), W / 2, 292, { font: 'D', s: 2, al: 'c', col: th.hi }); }
+  if (lt > 3.8) {
+    scrim(fb, 10, 80, 196, 170, C.ink, .8);
+    drawText(fb, '"' + l1, W / 2, 96, { font: 'S', al: 'c', col: C.white, fx: FX.rise(lt, 3.8) });
+    if (l2) drawText(fb, l2 + '"', W / 2, 108, { font: 'S', al: 'c', col: C.white, fx: FX.rise(lt, 3.85) });
+    const str = fmt(n), s = fit(str, 'D', 190, 8);
+    drawText(fb, str, W / 2, 130, { font: 'D', s, al: 'c', col: gradY([C.white, th.hi], glyphs(str, 'D')), ext: 4, extc: th.bg[3], fx: FX.assemble(lt, 3.9, .5, 60, 21, .2) });
+    drawText(fb, 'TIMES', W / 2, 140 + s * 5, { font: 'D', s: 2, al: 'c', col: C.white, fx: FX.pop(lt, 4.3) });
+    paraT(fb, /absolutely/i.test(ph.p) ? 'including the times you were wrong.' : 'claude has a type.', W / 2, 166 + s * 5, 180, lt, 4.6, { al: 'c', col: C.ice });
+  }
+  g.sh = shakeOff(lt, stamps.map(t => [t, 2.5, .15]).concat([[3.9, 5]]));
+} });
+
+// 10 ─ bad habits
+function habitItems(d) {
+  const h = d.habits || {}, it = [];
+  const add = (n, th, a, b, c) => { if (n > 0) it.push({ n, s: n / th, a, b, c }); };
+  add(h.interrupts, 10, 'INTERRUPTED CLAUDE', 'times', 'rude, but fair.');
+  if (h.continues >= 10) add(h.continues, 10, "TYPED 'CONTINUE'", 'times', 'visionary leadership.'); else add(h.yes, 20, "SAID 'OK' / 'YES'", 'times', 'a true yes-man.');
+  add(h.clears, 10, "/CLEAR'D YOUR CHAT", 'times', 'fresh start. same bugs.');
+  add(h.swears, 5, 'SWORE AT CLAUDE', 'times', 'it forgave you. it has to.');
+  add(h.rmrf, 2, 'LET IT RUN RM -RF', 'times', 'brave. stupid. brave.');
+  add(h.images, 10, 'PASTED SCREENSHOTS', 'of them', 'goblin behavior.');
+  add(h.caps, 5, 'ALL-CAPS PROMPTS', 'of them', 'WE COULD HEAR YOU.');
+  add(h.rejects, 5, 'SAID NO TO A TOOL CALL', 'times', 'trust issues.');
+  return it.sort((a, b) => b.s - a.s).slice(0, 3);
+}
+S({ id: 'habits', name: 'Bad habits', dur: 6, theme: 'acid', tin: 'blinds', when: d => habitItems(d).length >= 2, draw(g) {
+  const { fb, lt, th, d } = g, it = habitItems(d);
+  bg(fb, th, lt, { mode: 'heat', kick: g.kick, cell: 4, dim: .3 });
+  label(g, 'BAD HABITS');
+  if (Math.floor(lt * 3) % 2) sprite(fb, SPR.warn, 190, 13, 1, { a: C.gold, b: C.ink });
+  const ev = [];
+  it.forEach((x, k) => {
+    const t0 = .5 + k * .9, p = prog(lt, t0, .45), y = 40 + k * 82; if (lt < t0) return; ev.push([t0 + .3, 4]);
+    const off = Math.round((1 - E.outBack(p)) * (k % 2 ? 240 : -240));
+    card(fb, 14 + off, y, 188, 72, C.char, th.hi, 1);
+    drawText(fb, x.a, 22 + off, y + 8, { font: 'S', col: th.hi });
+    const str = fmt(x.n), s = fit(str, 'D', 120, 5);
+    odometer(fb, x.n, 22 + off, y + 22, { font: 'D', s, str, lt, t0: t0 + .1, dur: .6, col: C.white, ext: 2, extc: th.bg[3] });
+    drawText(fb, x.b, 26 + off + tw(str, 'D', s), y + 22 + s * 5 - 6, { font: 'T', col: C.dim });
+    drawText(fb, typed(x.c, lt, t0 + .7, 30), 22 + off, y + 58, { font: 'T', col: C.ice });
+  });
+  paraT(fb, 'no notes. (several notes.)', W / 2, 294, 190, lt, 3.6, { al: 'c', col: C.white, sh: C.ink });
+  g.sh = shakeOff(lt, ev);
+} });
+
+// 12 ─ coding place (procedural skyline)
+S({ id: 'place', name: 'Coding place', dur: 6.4, theme: 'ice', tin: 'iris', draw(g) {
+  const { fb, lt, d } = g, h = d.peak_hour ?? 22;
+  const P = h < 4 ? ['A PARKING GARAGE AT 3 AM', '(the wifi was surprisingly good)', 'night'] : h < 7 ? ["A 5 AM 'MORNING ROUTINE'", '(you told everyone about it)', 'dawn']
+    : h < 12 ? ['A CAFE. ONE COFFEE. FOUR HOURS.', '(the barista knows)', 'day'] : h < 17 ? ['AN OPEN-PLAN OFFICE', '(pretending this is a meeting)', 'day']
+    : h < 20 ? ['GOLDEN HOUR, INDOORS', '(you should be outside)', 'dusk'] : ['YOUR BEDROOM, LIT ONLY BY A MONITOR', "(mom says dinner's ready)", 'night'];
+  const sky = { night: pal('070912', '0b0f1e', '141a33', '1c2140', '2b1838'), dawn: pal('2b1838', '5c2465', 'c252a8', 'F8715F', 'F2C14E'), day: pal('23446b', '48A2DC', '67CFD6', 'A4DEF8', 'CFF6FC'), dusk: pal('2f1840', '643837', 'B16254', 'F8715F', 'F2C14E') }[P[2]];
+  for (let y = 0; y < H; y++) { const t = clamp(y / 300) * (sky.length - 1); for (let x = 0; x < W; x++) { const k = Math.floor(t), f = t - k; fb.px(x, y, f > bayer(x >> 1, y >> 1) ? sky[Math.min(sky.length - 1, k + 1)] : sky[k]); } }
+  const night = P[2] === 'night';
+  if (night) { stars(fb, lt, 70, C.ice, 9, 200); sprite(fb, SPR.moon, 160, 56, 3, { a: C.cream, b: hex('d6cdb8') }); }
+  else sprite(fb, SPR.sun, P[2] === 'day' ? 150 : 40, P[2] === 'dusk' ? 190 : 60, 4, { a: C.gold, b: hex('FFE9A8') });
+  const layers = [[.4, 120, 60, night ? hex('141a33') : mix(sky[1], C.ink, .35), 0], [.9, 150, 90, night ? hex('0d1122') : mix(sky[0], C.ink, .5), 1], [1.8, 200, 120, hex('07080d'), 2]];
+  let you = null;
+  layers.forEach(([spd, top, var_, col, li]) => {
+    const scroll = lt * spd * 4; let x = -((scroll) % 40) - 40, bi = Math.floor(scroll / 40) * 0;
+    let k = 0, wx = -40;
+    while (wx - scroll < W + 40) {
+      const bw = 18 + Math.floor(hash(k, li, 1) * 22), bh = 40 + Math.floor(hash(k, li, 2) * var_), sx = Math.round(wx - scroll), sy = H - 60 - bh + (li === 2 ? 30 : li * 10);
+      if (sx + bw > -2 && sx < W + 2) {
+        fb.rect(sx, sy, bw, H - sy, col);
+        if (hash(k, li, 9) > .6) fb.rect(sx + bw / 2 - 1, sy - 6, 1, 6, col);
+        if (li > 0) for (let wy = sy + 5; wy < H - 64 + li * 20; wy += 6) for (let wx2 = sx + 3; wx2 < sx + bw - 3; wx2 += 5) {
+          const on = hash(k * 31 + wx2, wy, li) > (night ? .55 : .8) && hash(Math.floor(lt * .7 + hash(wx2, wy) * 9), wx2, wy) > .08;
+          if (on) fb.rect(wx2, wy, 2, 3, night ? (hash(wx2, wy, 2) > .8 ? C.lav : C.gold) : mix(C.ice, col, .3));
+        }
+        if (li === 2 && !you && sx > 120 && sx < 200) you = [sx + 4, sy + 12];
+      }
+      wx += bw + 2 + Math.floor(hash(k, li, 3) * 6); k++;
+    }
+  });
+  if (you) { fb.rect(you[0], you[1], 4, 4, C.lime); const by = you[1] - 18 + Math.round(Math.sin(lt * 6) * 2); sprite(fb, SPR.arrowD, you[0] - 1, by, 1, { a: C.lime }); drawText(fb, 'YOU', you[0] + 2, by - 9, { font: 'S', al: 'c', col: C.lime }); }
+  if (night && lt % 3 > 2.2) { const q = (lt % 3 - 2.2) / .8; fb.line(30 + q * 120, 20 + q * 40, 24 + q * 120, 17 + q * 40, C.white); }
+  label(g, 'YOUR CODING PLACE');
+  scrim(fb, 8, 40, 200, 96, C.ink, .55);
+  const lines = wrap(P[0], 'D', 2, 188);
+  lines.forEach((l, k) => drawText(fb, l, W / 2, 52 + k * 16, { font: 'D', s: 2, al: 'c', col: C.white, ext: 2, extc: C.ink, fx: FX.assemble(lt, .5 + k * .25, .6, 60, 30 + k, .2) }));
+  paraT(fb, P[1], W / 2, 58 + lines.length * 16, 190, lt, 2.2, { al: 'c', col: C.lime });
+  scrim(fb, 40, 292, 136, 18, C.ink, .7);
+  rich(fb, [['peak hour:', C.ice], [hourStr(h).toLowerCase(), C.lime]], W / 2, 298, { al: 'c', fx: FX.rise(lt, 3) });
+} });
+
+// 13 ─ time machine
+S({ id: 'timemachine', name: 'Time machine', dur: 6.6, theme: 'ice', tin: 'flood', draw(g) {
+  const { fb, lt, th, d } = g, pm = d.per_month, mx = Math.max(1, ...pm), pk = pm.indexOf(mx);
+  bg(fb, th, lt, { mode: 'lines', cell: 2, dim: .45 });
+  label(g, 'TIME MACHINE');
+  drawText(fb, 'your ' + (d.year || 2026) + ', month by month', 12, 40, { font: 'T', col: C.ice, fx: FX.type(lt, .3, 40) });
+  const base = 220, mh = 140, bx = k => 14 + k * 16;
+  const hAt = (k, t) => Math.round(Math.max(pm[k] > 0 ? 2 : 0, mh * pm[k] / mx * E.outBack(prog(t, .5 + k * .16, .4))) / 3) * 3;
+  for (let k = 0; k < 12; k++) {
+    const hh = hAt(k, lt), x = bx(k), isPk = k === pk && lt > 2.9;
+    for (let y = 0; y < hh; y++) for (let i = 0; i < 12; i++) fb.px(x + i, base - y, isPk ? (bayer(i, y) < y / mh ? C.lime : C.coral) : (bayer(i, y) < y / mh ? th.bg[7] : th.bg[4]));
+    if (hh > 0) fb.rect(x, base - hh, 12, 2, isPk ? C.white : C.lime);
+    drawText(fb, MONTHS[k][0], x + 6, base + 6, { font: 'S', al: 'c', col: isPk ? C.lime : C.ice });
+  }
+  // critter hops along the tops, then jumps to the peak
+  const hopT = .16, start = .55; let cxp, cyp;
+  const top = (k, t) => [bx(k) - 4, base - hAt(k, t) - 18];
+  if (lt < start) { [cxp, cyp] = top(0, lt); cyp = Math.min(cyp, base - 18); }
+  else if (lt < start + 11 * hopT) { const f = (lt - start) / hopT, k = Math.floor(f), q = f - k; const a = top(k, lt), b = top(k + 1, lt); cxp = lerp(a[0], b[0], q); cyp = lerp(a[1], b[1], q) - Math.sin(q * Math.PI) * 14; }
+  else if (lt < 2.9) { [cxp, cyp] = top(11, lt); }
+  else { const q = E.ioC(prog(lt, 2.9, .5)); const a = top(11, lt), b = top(pk, lt); cxp = lerp(a[0], b[0], q); cyp = lerp(a[1], b[1], q) - Math.sin(q * Math.PI) * 50; }
+  const walk = Math.floor(lt * 8) % 2;
+  sprite(fb, walk ? SPR.critter : SPR.critter2, cxp, cyp, 2, { a: C.ink, b: C.clay, c: C.ink, d: C.coral2 });
+  if (lt > 3.4) confetti(fb, lt, 3.4, { x: bx(pk) + 6, y: base - hAt(pk, lt) - 10, n: 50, seed: 8 });
+  if (lt > 3.3) {
+    scrim(fb, 8, 232, 200, 80, C.ink, .75);
+    rich(fb, [['PEAK:', C.ice], [MONTHS_FULL[pk], C.lime]], W / 2, 240, { al: 'c', font: 'D', s: 2, gap: 2, fx: FX.assemble(lt, 3.3, .5, 50, 40, .2) });
+    const bd = d.busiest_day;
+    paraT(fb, `busiest day: ${dateStr(bd.date).toLowerCase()}, ${fmt(bd.prompts)} prompts. were you okay?`, W / 2, 262, 190, lt, 3.9, { al: 'c', col: C.white });
+    paraT(fb, `longest streak: ${d.streak} days. gym streak: unknown.`, W / 2, 290, 190, lt, 4.8, { al: 'c', col: C.dim });
+  }
+  g.sh = shakeOff(lt, [[3.4, 4]]);
+} });
+
+// 14 ─ receipt
+S({ id: 'receipt', name: 'Receipt', dur: 7.2, theme: 'clay', tin: 'slide', reel: true, draw(g) {
+  const { fb, lt, th, d } = g, t = d.totals, c = d.code || {}, h = d.habits || {};
+  bg(fb, th, lt, { mode: 'topo', kick: g.kick, cell: 3, dim: .5 });
+  const today = new Date(d.generated || Date.now()), dstr = MONTHS[today.getMonth()] + ' ' + today.getDate();
+  const L = [['h', 'CLAUDE WRAPPED STORE'], ['c', `receipt #${d.year} · ${dstr.toLowerCase()}`], ['-'],
+    ['r', 'PROMPTS', fmt(t.prompts)], ['r', 'SESSIONS', fmt(t.sessions)], ['r', 'HOURS TOGETHER', fmt(t.hours)], ['r', 'WORDS YOU TYPED', fmtShort(t.words_in)]];
+  if (t.words_out) L.push(['r', 'WORDS CLAUDE TYPED', fmtShort(t.words_out)]);
+  if (c.tokens_out) { L.push(['r', 'TOKENS IN', fmtShort(c.tokens_in)], ['r', 'CACHE READS', fmtShort(c.cache_read)], ['r', 'TOKENS OUT', fmtShort(c.tokens_out)]); }
+  if (c.tool_calls) L.push(['r', 'TOOL CALLS', fmt(c.tool_calls)]);
+  if (c.lines) L.push(['r', 'LINES WRITTEN', fmt(c.lines)]);
+  if (h.continues) L.push(['r', `'CONTINUE' x${fmt(h.continues)}`, 'FREE']);
+  if (h.interrupts) L.push(['r', 'INTERRUPTIONS', fmt(h.interrupts)]);
+  if (h.rmrf) L.push(['r', 'RM -RF', fmt(h.rmrf) + ' (BRAVE)']);
+  L.push(['-'], ['r', 'SUBTOTAL', '1 YEAR'], ['c', 'TAX: 1 EXISTENTIAL CRISIS'], ['c', `TIP: "YOU'RE ABSOLUTELY RIGHT"`], ['='], ['b'], ['c', 'THANK YOU FOR PROMPTING'], ['c', 'NO REFUNDS ON TOKENS']);
+  const lh = 11, t0 = .55, per = Math.min(.17, 3.4 / L.length), shown = clamp(Math.floor((lt - t0) / per) + 1, 0, L.length);
+  const printing = lt > t0 && shown < L.length, tear = t0 + L.length * per + .35;
+  const len = 10 + shown * lh + (shown >= L.length ? 12 : 0), py = 46, visible = 300, off = Math.max(0, len - visible);
+  const jit = printing && ((lt - t0) % per) < .05 ? 1 : 0;
+  const top = py - off + jit, px0 = 26, pw = 164;
+  fb.clip = [0, py, W, H];
+  fb.rect(px0 + 2, top + 2, pw, len, mix(C.ink, th.bg[1], .3));
+  fb.rect(px0, top, pw, len, C.paper);
+  for (let y = 0; y < len; y++) { if (bayer(0, y) < .5) fb.px(px0, top + y, hex('d9cdb5')); if (bayer(1, y) < .5) fb.px(px0 + pw - 1, top + y, hex('d9cdb5')); }
+  const ink = hex('2a2522');
+  for (let k = 0; k < shown; k++) {
+    const l = L[k], y = top + 8 + k * lh;
+    if (l[0] === 'h') drawText(fb, l[1], W / 2, y, { font: 'S', al: 'c', col: ink });
+    else if (l[0] === 'c') drawText(fb, l[1], W / 2, y, { font: 'T', al: 'c', col: ink });
+    else if (l[0] === '-' || l[0] === '=') { for (let x = px0 + 6; x < px0 + pw - 6; x += 3) fb.rect(x, y + 3, 2, 1, ink); if (l[0] === '=') for (let x = px0 + 6; x < px0 + pw - 6; x += 3) fb.rect(x, y + 5, 2, 1, ink); }
+    else if (l[0] === 'b') { const sd = strSeed(d.twin?.code || 'x'); for (let x = px0 + 24; x < px0 + pw - 24;) { const w = 1 + Math.floor(hash(x, sd) * 3); fb.rect(x, y - 1, w, 9, ink); x += w + 1 + Math.floor(hash(x, sd, 2) * 2); } }
+    else { const lw = tw(l[1], 'T'), rw = tw(l[2], 'T'); drawText(fb, l[1], px0 + 6, y, { font: 'T', col: ink }); drawText(fb, l[2], px0 + pw - 6, y, { font: 'T', al: 'r', col: ink }); for (let x = px0 + 8 + lw; x < px0 + pw - 8 - rw; x += 3) fb.px(x, y + 4, hex('8c8273')); }
+  }
+  if (lt > tear) { for (let x = px0; x < px0 + pw; x++) { const zz = (x % 6 < 3 ? x % 3 : 3 - x % 3); for (let y = 0; y < 4; y++) if (y >= zz) fb.px(x, top + len - 4 + y, mix(C.ink, th.bg[1], .3)); } }
+  fb.clip = null;
+  sprite(fb, SPR.printer, 9, 28, 3, { a: C.ink, b: C.char2, c: printing && Math.floor(lt * 10) % 2 ? C.lime : hex('3a4a20'), d: C.coral, e: C.aqua, f: C.black });
+  drawText(fb, 'CW-2026', 22, 34, { font: 'S', col: C.dim });
+  g.sh = shakeOff(lt, [[tear, 4]]);
+} });
+
+// 15 ─ token burn + where you rank (estimate from Anthropic's published Claude Code averages)
+const SPEND_MU = 1.746, SPEND_SIGMA = 1.28;
+S({ id: 'tokens', name: 'Token burn', dur: 8.4, theme: 'ember', tin: 'flood', reel: true, when: d => d.code && d.code.tokens_out > 0, draw(g) {
+  const { fb, lt, th, d } = g, c = d.code, sp = d.spend, total = c.tokens_in + c.cache_read + c.tokens_out;
+  bg(fb, th, lt, { mode: 'heat', kick: g.kick, cell: 3, dim: .3 });
+  // coins rain behind the counter
+  for (let k = 0; k < 18; k++) { const t0 = .4 + hash(k, 3) * 1.2, t = lt - t0; if (t < 0 || t > 1.6) continue; const x = 14 + hash(k, 4) * 188, y = -10 + t * t * 160 + t * 40; sprite(fb, SPR.coin, x, y, 2, { a: hex('b8860b'), b: C.gold, c: hex('fff1b0') }); }
+  label(g, 'TOKEN BURN');
+  drawText(fb, 'claude chewed through', W / 2, 38, { font: 'T', s: 2, al: 'c', col: C.white, fx: FX.rise(lt, .2), sh: C.ink });
+  const str = fmtShort(total), s = fit(str, 'D', 196, 6);
+  odometer(fb, total, W / 2, 58, { font: 'D', s, str, al: 'c', lt, t0: .5, dur: 1.4, col: gradY([C.white, C.gold, C.coral], glyphs(str, 'D')), col2: C.gold, ext: 3, extc: th.bg[2] });
+  const win = (d.windows || {}).code_transcripts, span = win ? Math.round((new Date(win[1]) - new Date(win[0])) / 864e5) + 1 : 999;
+  drawText(fb, span < 100 ? `tokens in your last ${span} days` : 'tokens', W / 2, 96, { font: 'T', s: span < 100 ? 1 : 2, al: 'c', col: th.hi, fx: FX.pop(lt, 2.0), sh: C.ink });
+  // stacked bar + legend
+  const parts = [['cache reads', c.cache_read, C.lav], ['input', c.tokens_in, C.aqua], ['output', c.tokens_out, C.coral]], bp = E.outC(prog(lt, 2.0, .8));
+  if (lt > 2.0) {
+    scrim(fb, 8, 106, 200, 62, C.ink, .75);
+    let x = 16; parts.forEach(([n, v, col]) => { const w = Math.max(2, Math.round(184 * v / total * bp)); fb.rect(x, 112, w, 8, col); x += w; });
+    parts.forEach(([n, v, col], k) => { const y = 126 + k * 10; if (lt < 2.2 + k * .15) return; fb.rect(16, y, 5, 5, col); drawText(fb, n, 25, y, { font: 'T', col: C.white }); drawText(fb, fmtShort(v), 200, y, { font: 'T', al: 'r', col }); });
+  }
+  const cachePct = Math.round(100 * c.cache_read / total);
+  paraT(fb, cachePct > 60 ? `${cachePct}% of it was claude re-reading your mess.` : 'claude read every word. twice.', W / 2, 160, 196, lt, 2.8, { al: 'c', col: C.ice, sh: C.ink });
+  if (sp) {
+    const tc = 3.4;
+    if (lt > tc) {
+      scrim(fb, 8, 172, 200, 140, C.ink, .78);
+      const cs = '$' + fmt(sp.usd);
+      odometer(fb, sp.usd, W / 2, 180, { font: 'D', s: fit(cs, 'D', 190, 3), str: cs, al: 'c', lt, t0: tc, dur: .9, col: C.gold, ext: 2, extc: hex('6b4a12') });
+      paraT(fb, `api-equivalent. $${fmt(sp.per_day)} per active day.`, W / 2, 200, 196, lt, tc + .6, { al: 'c', col: C.white });
+      paraT(fb, 'est. rank among claude code users*', W / 2, 212, 196, lt, tc + 1.0, { al: 'c', col: C.dim, cps: 60 });
+    }
+    // log-normal curve of daily spend; your spot on it; the tail you're in
+    const cp0 = tc + 1.3, cp = prog(lt, cp0, .8);
+    if (cp > 0) {
+      const x0 = 16, x1 = 200, base = 268, hmax = 34, lo = Math.log(.5), hi = Math.log(3000);
+      const xOf = v => x0 + (Math.log(v) - lo) / (hi - lo) * (x1 - x0), xu = Math.round(clamp(xOf(Math.max(.5, sp.per_day)), x0, x1));
+      const fill = prog(lt, cp0 + 1.3, .5);
+      for (let x = x0; x < x0 + (x1 - x0) * E.outC(cp); x++) {
+        const lv = lo + (x - x0) / (x1 - x0) * (hi - lo), z = (lv - SPEND_MU) / SPEND_SIGMA, h = Math.round(hmax * Math.exp(-z * z / 2));
+        const tail = x >= xu && fill > (x - xu) / Math.max(1, x1 - xu);
+        for (let y = 0; y < h; y++) fb.px(x, base - y, tail ? (bayer(x, y) < .7 ? C.lime : hex('7a8f2e')) : (bayer(x, y) < .4 ? hex('5c4a8a') : hex('3b2f5c')));
+        fb.px(x, base - h, tail ? C.white : C.lav);
+      }
+      fb.rect(x0, base + 1, x1 - x0, 1, C.dim);
+      [[1, '$1'], [10, '$10'], [100, '$100'], [1000, '$1K']].forEach(([v, l]) => { const x = Math.round(xOf(v)); fb.rect(x, base + 1, 1, 3, C.dim); drawText(fb, l, x, base + 6, { font: 'T', al: 'c', col: C.dim }); });
+      const mp = prog(lt, cp0 + .9, .5);
+      if (mp > 0) { const my = Math.round(lerp(base - 70, base - hmax - 4, E.outBounce(mp))); fb.rect(xu, my + 8, 1, base - my - 8, C.white); for (let k = 0; k < 4; k++) fb.rect(xu - k, my + 4 + k, 2 * k + 1, 1, C.lime); drawText(fb, 'YOU', clamp(xu, 14, W - 14), my - 4, { font: 'S', al: 'c', col: C.lime }); }
+    }
+    const tt = cp0 + 1.8;
+    if (lt > tt) {
+      const pct = sp.top_pct, ps = pct < 1 ? pct.toFixed(1) : String(Math.round(pct)), big = 'TOP ' + ps + '%';
+      drawText(fb, big, W / 2, 284, { font: 'D', s: fit(big, 'D', 190, 3.5), al: 'c', col: gradY([C.white, th.hi], glyphs(big, 'D')), ext: 2, extc: th.bg[2], fx: FX.assemble(lt, tt, .45, 50, 31, .2) });
+      const q = pct < 1 ? "anthropic's quarterly earnings thank you." : pct < 5 ? 'you are the reason rate limits exist.' : pct < 20 ? 'a menace, but a functional one.' : pct < 50 ? 'above average. your wallet disagrees.' : 'a responsible adult. suspicious.';
+      paraT(fb, q, W / 2, 304, 196, lt, tt + .5, { al: 'c', col: C.white, sh: C.ink });
+      paraT(fb, "*vs anthropic's published $13/day avg, 90% under $30", W / 2, 322, 200, lt, tt + 1.2, { al: 'c', col: C.dim, cps: 60 });
+    }
+    g.sh = shakeOff(lt, [[1.9, 4], [tt, 5]]); g.flash = flashAt(lt, [tt]) * .35;
+  } else g.sh = shakeOff(lt, [[1.9, 4]]);
+} });
+
+// 16 ─ Claude twin (Spotify 2026 "Audio Twin" format)
+const _land = (() => { const b = atob(LAND_B64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; })();
+const isLand = (lat, lon) => { const j = Math.min(119, Math.max(0, Math.floor((90 - lat) / 1.5))), i = ((Math.floor((lon + 180) / 1.5) % 240) + 240) % 240, k = j * 240 + i; return (_land[k >> 3] >> (7 - (k & 7))) & 1; };
+const CITIES = [['TIRASPOL,', 'TRANSNISTRIA', 46.84, 29.63], ['NORILSK,', 'RUSSIA', 69.35, 88.2], ['ULAANBAATAR,', 'MONGOLIA', 47.89, 106.91], ['ASHGABAT,', 'TURKMENISTAN', 37.96, 58.33],
+  ['OYMYAKON,', 'RUSSIA', 63.46, 142.79], ['GYUMRI,', 'ARMENIA', 40.79, 43.85], ['BATMAN,', 'TURKEY', 37.88, 41.13], ['CHISINAU,', 'MOLDOVA', 47.01, 28.86],
+  ['BISHKEK,', 'KYRGYZSTAN', 42.87, 74.59], ['DUSHANBE,', 'TAJIKISTAN', 38.56, 68.79], ['VORKUTA,', 'RUSSIA', 67.5, 64.03], ['AKTOBE,', 'KAZAKHSTAN', 50.28, 57.21]];
+const SIGNS = ['ARIES', 'TAURUS', 'GEMINI', 'CANCER', 'LEO', 'VIRGO', 'LIBRA', 'SCORPIO', 'SAGITTARIUS', 'CAPRICORN', 'AQUARIUS', 'PISCES'];
+const D2R = Math.PI / 180;
+const HEAT = pal('2a2370', '5a4fd0', 'A0A0F4', '67CFD6', 'b8f2ec', 'F8715F', 'ff9a8a');
+function earth(fb, cx, cy, r, lat0, lon0, lt, pin) {
+  const s0 = Math.sin(lat0 * D2R), c0 = Math.cos(lat0 * D2R), y0 = Math.max(0, Math.floor(cy - r - 6)), y1 = Math.min(H, Math.ceil(cy + r));
+  for (let y = y0; y < y1; y += 2) for (let x = Math.max(0, Math.floor(cx - r - 6) & ~1); x < Math.min(W, cx + r + 6); x += 2) {
+    const nx = (x + 1 - cx) / r, ny = (cy - y - 1) / r, q = nx * nx + ny * ny;
+    if (q > 1) { const d = Math.sqrt(q) - 1; if (d < .05 && bayer(x >> 1, y >> 1) < (1 - d / .05) * .8) fb.rect(x, y, 2, 2, d < .018 ? C.lav : hex('3e5a1f')); continue; }
+    const nz = Math.sqrt(1 - q), lat = Math.asin(clamp(nz * s0 + ny * c0, -1, 1)) / D2R, lon = lon0 + Math.atan2(nx, nz * c0 - ny * s0) / D2R;
+    const shade = (1 - nz) * (1 - nz);
+    let col;
+    if (isLand(lat, lon)) {
+      const hv = fbm(lon * .05 + lt * .08, lat * .07 - lt * .05, 3) * 1.25 + Math.sin(lon * .03 + lt) * .05;
+      col = HEAT[clamp(Math.floor(hv * HEAT.length * 1.1 - 1.2 + bayer(x >> 1, y >> 1) * .9), 0, HEAT.length - 1)];
+    } else {
+      const g = Math.abs(((lon % 15) + 15) % 15 - 7.5) > 7 || Math.abs(((lat % 15) + 15) % 15 - 7.5) > 7;
+      col = g ? hex('1d2626') : hex('121414');
+    }
+    if (shade > .15) col = mix(col, C.ink, Math.min(.85, shade * .9));
+    fb.rect(x, y, 2, 2, col);
+  }
+  if (pin) {
+    const [plat, plon] = pin, dl = (plon - lon0) * D2R, cp = Math.cos(plat * D2R), sp = Math.sin(plat * D2R);
+    const vis = s0 * sp + c0 * cp * Math.cos(dl);
+    if (vis > 0) {
+      const px_ = cx + r * cp * Math.sin(dl), py_ = cy - r * (c0 * sp - s0 * cp * Math.cos(dl));
+      for (let k = 0; k < 3; k++) { const ph = ((lt * .9 + k / 3) % 1); fb.ring(Math.round(px_), Math.round(py_), Math.round(3 + ph * 14), mix(C.lime, C.ink, ph), 1); }
+      fb.circle(Math.round(px_), Math.round(py_), 3, C.white); fb.circle(Math.round(px_), Math.round(py_), 2, C.lime);
+      return [px_, py_];
+    }
+  }
+  return null;
+}
+function glowRing(fb, cx, cy, r, lt, fill = hex('151515')) {
+  const cols = [C.coral, C.lav, C.aqua, C.lime];
+  for (let y = -r - 8; y <= r + 8; y++) for (let x = -r - 8; x <= r + 8; x++) {
+    const d = Math.sqrt(x * x + y * y), a = Math.atan2(y, x) / (2 * Math.PI) + .5 + lt * .12;
+    if (d <= r - 2) { fb.px(cx + x, cy + y, mix(fill, hex('2a2a2a'), clamp((y + r) / (2 * r)) * .5)); continue; }
+    const t = a * cols.length, k = Math.floor(t), f = t - k, c = f > bayer(cx + x, cy + y) ? cols[(k + 1) % 4] : cols[k % 4];
+    if (d <= r + 1) fb.px(cx + x, cy + y, c);
+    else if (d <= r + 8 && bayer(cx + x, cy + y) < (1 - (d - r - 1) / 7) * .75) fb.px(cx + x, cy + y, mix(c, C.ink, .45));
+  }
+}
+function twinFaces(fb, cx, cy, r, lt) { // two overlapping pixel faces with one pair of headphones
+  const fr = Math.round(r * .42), b = Math.round(Math.sin(lt * 4) * 1);
+  [[-fr * .72, C.lav, 0], [fr * .72, C.coral, 1]].forEach(([dx, c, j]) => {
+    const x = Math.round(cx + dx), y = cy + 3 + (j ? -b : b);
+    fb.ring(x, y, fr, c, 1); fb.rect(x - 3, y - 2, 2, 2, c); fb.rect(x + 2, y - 2, 2, 2, c);
+    fb.px(x - 3, y + 3, c); fb.rect(x - 2, y + 4, 5, 1, c); fb.px(x + 3, y + 3, c);
+  });
+  const hr = Math.round(r * .72);
+  for (let a = Math.PI * 1.08; a <= Math.PI * 1.92; a += .04) fb.rect(Math.round(cx + Math.cos(a) * hr), Math.round(cy + 3 + Math.sin(a) * hr), 2, 2, C.ice);
+  fb.rect(cx - hr - 2, cy, 4, 8, C.ice); fb.rect(cx + hr - 1, cy, 4, 8, C.ice);
+}
+const twinCity = d => CITIES[strSeed((d.twin || {}).code || 'x') % CITIES.length];
+S({ id: 'twin', name: 'Claude twin', dur: 7.6, theme: 'aura', tin: 'glitch', reel: true, draw(g) {
+  const { fb, lt, th, d } = g, tw0 = d.twin || {}, city = twinCity(d);
+  bg(fb, th, lt, { mode: 'aura', kick: g.kick, cell: 3, rv: E.outC(prog(lt, 0, .7)) });
+  // globe rises and spins to the twin's city
+  const rise = E.outC(prog(lt, .2, 1.2)), gy = H + 96 + (1 - rise) * 140, spin = E.ioC(prog(lt, .3, 2.2));
+  const lat0 = clamp(city[2] - 52, -70, 70), lon0 = city[3] - 110 * (1 - spin) + Math.sin(lt * .3) * 2;
+  earth(fb, W / 2, gy, 205, lat0, lon0, lt, lt > 2.3 ? [city[2], city[3]] : null);
+  // icon
+  const ip = prog(lt, .35, .45); if (ip > 0) { const r = Math.round(26 * (ip < 1 ? [0.4, .7, 1.15, 1.05, 1][Math.min(4, Math.floor(ip * 5))] : 1 + g.kick * .06)); glowRing(fb, W / 2, 62, r, lt); if (r > 14) twinFaces(fb, W / 2, 62, r, lt); }
+  drawText(fb, 'YOUR CLAUDE TWIN', W / 2, 106, { font: 'D', s: 1.4, al: 'c', col: th.hi, fx: FX.type(lt, .8, 30) });
+  drawText(fb, 'IS CLOSE TO', W / 2, 118, { font: 'D', s: 1.4, al: 'c', col: th.hi, fx: FX.type(lt, 1.35, 30) });
+  const lines = [city[0], city[1]];
+  lines.forEach((l, k) => { const s = fit(l, 'D', 200, 3.5); drawText(fb, l, W / 2, 136 + k * 22, { font: 'D', s, al: 'c', col: th.hi, ext: 2, extc: hex('3e5a1f'), fx: FX.assemble(lt, 1.9 + k * .15, .55, 70, 70 + k, .2) }); });
+  paraT(fb, "(in someone's mom's basement)", W / 2, 182, 196, lt, 2.7, { al: 'c', col: C.white, cps: 40 });
+  const bucket = h => h < 5 ? '3 AM' : h < 12 ? 'MORNINGS' : h < 17 ? 'AFTERNOONS' : h < 21 ? 'EVENINGS' : 'LATE NIGHT';
+  const cells = [['Age', String(tw0.age ?? ((d.age.real || d.age.value) + 23))], ['Star sign', SIGNS[strSeed((tw0.code || 'x') + 's') % 12]], ['Usually prompts', bucket(tw0.hour ?? d.peak_hour)], ['Prompt style', STYLE_OF(d.age.value)]];
+  cells.forEach(([k, v], i) => {
+    const t0 = 3.1 + i * .22, x = i % 2 ? 158 : 58, y = 204 + Math.floor(i / 2) * 34; if (lt < t0) return;
+    drawText(fb, k, x, y, { font: 'T', al: 'c', col: C.white, fx: FX.rise(lt, t0, .35, .01, 8) });
+    const vs = fit(v, 'D', 96, 2);
+    if (vs >= 1.4) drawText(fb, v, x, y + 12, { font: 'D', s: vs, al: 'c', col: th.hi, ext: 1, extc: hex('3e5a1f'), fx: FX.pop(lt, t0 + .1) });
+    else wrap(v, 'D', 1.4, 98).forEach((l, k) => drawText(fb, l, x, y + 12 + k * 10, { font: 'D', s: 1.4, al: 'c', col: th.hi, ext: .5, extc: hex('3e5a1f'), fx: FX.pop(lt, t0 + .1 + k * .05) }));
+  });
+  if (lt > 4.6) { scrim(fb, 30, 350, 156, 18, C.ink, .7); drawText(fb, typed('(twin is imaginary. we checked.)', lt, 4.6, 40), W / 2, 356, { font: 'T', al: 'c', col: C.ice }); }
+  g.sh = shakeOff(lt, [[2.0, 4]]); g.flash = flashAt(lt, [2.0], .1) * .35; g.flashCol = th.hi;
+} });
+
+// 17 ─ how you're connected → the verdict
+S({ id: 'connected', name: "How you're connected", dur: 8.6, theme: 'aura', tin: 'dither', reel: true, draw(g) {
+  const { fb, lt, th, d } = g, tw0 = d.twin || {}, cp = (d.catchphrases || [])[0], T = d.tools || [], G = d.genres || [];
+  const cut = 1e9; // everything stays on the connected card
+  bg(fb, th, lt, { mode: 'aura', kick: g.kick, cell: 3, seed: 7, pal: lt > cut ? THEMES.ember.bg : null });
+  if (lt < cut) {
+    drawText(fb, "HOW YOU'RE", W / 2, 34, { font: 'D', s: 2, al: 'c', col: th.hi, ext: 1, extc: hex('3e5a1f'), fx: FX.assemble(lt, .1, .5, 60, 81, .2) });
+    drawText(fb, 'CONNECTED', W / 2, 52, { font: 'D', s: 2, al: 'c', col: th.hi, ext: 1, extc: hex('3e5a1f'), fx: FX.assemble(lt, .25, .5, 60, 82, .2) });
+    const A = [76, 104], B = [140, 168], lp = E.ioC(prog(lt, .7, .9));
+    for (let q = 0; q <= lp; q += .012) { const x = lerp(A[0], B[0], q), y = lerp(A[1], B[1], q) + Math.sin(q * Math.PI * 2) * 6; fb.circle(Math.round(x), Math.round(y), 9, hex('3e5a1f')); }
+    for (let q = 0; q <= lp; q += .012) { const x = lerp(A[0], B[0], q), y = lerp(A[1], B[1], q) + Math.sin(q * Math.PI * 2) * 6; fb.circle(Math.round(x), Math.round(y), 6, C.lav); fb.circle(Math.round(x), Math.round(y), 3, C.coral); }
+    if (lp >= 1) { const q = (lt * .7) % 1, x = lerp(A[0], B[0], q), y = lerp(A[1], B[1], q) + Math.sin(q * Math.PI * 2) * 6; fb.circle(Math.round(x), Math.round(y), 2, C.white); }
+    const pop = (t0, f) => { const p = prog(lt, t0, .4); if (p <= 0) return; f(Math.round((1 - E.outBack(p)) * 18)); };
+    pop(.2, o => { glowRing(fb, A[0], A[1] - o, 28, lt, hex('15263d')); sprite(fb, SPR.you, A[0] - 24, A[1] - o - 22, 3, { a: C.ink, b: hex('e9b98f'), c: C.ink, e: hex('9a5b45'), g: C.cobalt }); });
+    const tile = (x, y, label, spr, bgc) => { for (let j = 0; j < 52; j++) for (let i = 0; i < 52; i++) fb.px(x + i, y + j, bayer(i, j) < j / 52 ? bgc[1] : bgc[0]); if (spr) sprite(fb, spr, x + 26 - spr[0].length * 2.5, y + 6, 5, { a: C.white, b: C.lime, c: C.coral }); fb.rect(x, y + 40, 52, 12, C.ink); drawText(fb, label, x + 26, y + 43, { font: 'T', s: fit(label, 'T', 48, 1), al: 'c', col: C.white }); };
+    const ph = d.peak_hour ?? 22, night = ph >= 19 || ph < 6, style = STYLE_OF(d.age.value);
+    pop(.45, o => tile(118, 76 - o, hourStr(ph), night ? SPR.moon : SPR.sun, [hex('23446b'), hex('48A2DC')]));
+    pop(.6, o => { tile(38, 140 - o, 'STYLE', null, [hex('4b2466'), hex('c252a8')]); const ls = wrap(style, 'D', 1.4, 46).slice(0, 3), lh2 = 10; ls.forEach((l, k) => drawText(fb, l, 64, 160 - o - (ls.length - 1) * lh2 / 2 + k * lh2 - 6, { font: 'D', s: 1.4, al: 'c', col: C.lime, ext: .5, extc: hex('3b1f4a') })); });
+    pop(.75, o => { glowRing(fb, B[0], B[1] - o, 28, lt); sprite(fb, SPR.chud, B[0] - 24, B[1] - o - 25, 3, { a: C.ink, b: hex('d9a57e'), c: C.ink, d: C.lime, e: hex('7a3b22'), f: hex('5a3a22'), g: C.lav, h: C.white, i: hex('3a3a3a'), j: C.coral }); });
+    const reasons = (d.age.reasons || []).slice(0, 2).map(r => REASON_PHRASE[r.k]).filter(Boolean);
+    const ref = d.age.real || d.age.value, tAge = (d.twin || {}).age ?? ref + 23, gap = Math.abs(tAge - ref), older = tAge > ref;
+    const segs = [['You and your twin both peak at', C.white], [hourStr(ph).toLowerCase(), th.hi], ['and prompt like', C.white], [STYLE_PHRASE[style] || 'a menace', th.hi]];
+    if (reasons.length) segs.push([`(${reasons.join(', ')}).`, C.white]); else segs.push(['.', C.white]);
+    segs.push(['The difference? Your twin is', C.white], [tAge + '.', th.hi], ["That's", C.white], [`${gap} years ${older ? 'older' : 'younger'}`, th.hi], [d.age.real ? 'than you.' : 'than your prompting age.', C.white]);
+    segs.push([older ? (gap >= 20 ? 'Same chaos, different decade.' : 'Same energy, worse back.') : "Somehow they're the mature one.", C.white]);
+    scrim(fb, 8, 200, 200, 120, C.ink, .65);
+    richParaT(fb, segs, W / 2, 208, 192, lt, 1.3, { al: 'c', cps: 52 });
+    const tl = 1.3 + segs.reduce((a, [t]) => a + t.length + 1, 0) / 52 + .3, tChud = tl + .8;
+    paraT(fb, "and you're both", W / 2, 266, 196, lt, tl, { al: 'c', s: 2, col: C.white, cps: 30 });
+    stamp(fb, lt, tChud, k => { const sc = [3, 4, 3.4][k - 1] ?? 3, o = (k - 1) * 3; drawText(fb, 'LARPER CHUDS', W / 2, 284 - o, { font: 'D', s: Math.min(sc, fit('LARPER CHUDS', 'D', 204, sc)), al: 'c', col: gradY([C.coral2, C.coral, C.red], glyphs('LARPER CHUDS', 'D')), ext: 3, extc: hex('5a1a14'), fx: lt - tChud > .5 ? FX.wave(lt, 1, 7) : null }); });
+    if (lt > tChud) confetti(fb, lt, tChud, { x: W / 2, y: 290, n: 56, spr: SPR.skull, cols: [C.coral, C.white, C.lime], seed: 13, sp: 190 });
+    if (lt > tChud + .9) rich(fb, [['twin code', C.dim], [(d.twin || {}).code || '', C.lime], ['· comment yours', C.dim]], W / 2, 307, { al: 'c', gap: 3, fx: FX.rise(lt, tChud + .9, .35, .01, 8) });
+    g.sh = shakeOff(lt, [[tChud, 8]]); g.flash = flashAt(lt, [tChud], .14) * .5; g.flashCol = C.coral;
+    if (lt > tChud && lt < tChud + .1) g.rgb = 2;
+  } else {
+    const lt2 = lt - cut;
+    glowRing(fb, W / 2, 70, 34, lt, hex('15263d'));
+    sprite(fb, SPR.chud, W / 2 - 24, 70 - 25 + Math.round(Math.sin(lt * 5)), 3, { a: C.ink, b: hex('d9a57e'), c: C.ink, d: C.lime, e: hex('7a3b22'), f: hex('5a3a22'), g: C.lav, h: C.white, i: hex('3a3a3a'), j: C.coral });
+    paraT(fb, 'one problem.', W / 2, 120, 196, lt2, .25, { al: 'c', s: 2, col: C.coral2, cps: 24 });
+    drawText(fb, 'YOUR TWIN IS ALSO A', W / 2, 146, { font: 'D', s: 1.4, al: 'c', col: C.white, fx: FX.type(lt2, .8, 40) });
+    const tv = 1.35;
+    stamp(fb, lt2, tv, k => { const o = (k - 1) * 4, b = k > 1 ? .5 : 0; drawText(fb, 'LARPER', W / 2, 162 - o, { font: 'D', s: 4 + b, al: 'c', col: C.coral, ext: 3, extc: hex('5a1a14') }); drawText(fb, 'CHUD', W / 2, 190 - o, { font: 'D', s: 6 + b, al: 'c', col: gradY([C.coral2, C.coral, C.red], glyphs('CHUD', 'D')), ext: 4, extc: hex('5a1a14'), fx: lt2 - tv > .5 ? FX.wave(lt, 1, 7) : null }); });
+    if (lt2 > tv) confetti(fb, lt2, tv, { x: W / 2, y: 200, n: 56, spr: SPR.skull, cols: [C.coral, C.white, C.lime], seed: 13, sp: 190 });
+    paraT(fb, "(so are you. you're twins.)", W / 2, 236, 196, lt2, tv + .7, { al: 'c', col: C.white, cps: 36 });
+    const tc = tv + 1.6;
+    if (lt2 > tc) {
+      scrim(fb, 14, 254, 188, 52, C.ink, .85);
+      drawText(fb, 'YOUR TWIN CODE', W / 2, 260, { font: 'S', al: 'c', col: C.ice });
+      drawText(fb, tw0.code || '', W / 2, 272, { font: 'D', s: fit(tw0.code || '', 'D', 180, 2), al: 'c', col: C.lime, ext: 1, extc: hex('4b5a1c'), fx: FX.assemble(lt2, tc, .45, 40, 51, .2) });
+      paraT(fb, 'comment yours. find your fellow chud.', W / 2, 292, 184, lt2, tc + .5, { al: 'c', col: C.white, cps: 40 });
+    }
+    g.sh = shakeOff(lt2, [[0, 6], [tv, 8]]); g.flash = flashAt(lt2, [tv], .14) * .6; g.flashCol = C.coral;
+    if (lt2 > tv && lt2 < tv + .1) g.rgb = 2;
+  }
+} });
+
+// 18 ─ outro share card
+S({ id: 'outro', name: 'Share card', dur: 7.4, theme: 'lava', tin: 'flood', reel: true, draw(g) {
+  const { fb, lt, th, d, D } = g, t = d.totals, tw0 = d.twin || {};
+  bg(fb, th, lt, { mode: 'topo', kick: g.kick, cell: 3 });
+  const cy = Math.round(26 + (1 - E.outBack(prog(lt, .1, .5))) * 360);
+  card(fb, 12, cy, 192, 244, hex('170f20'), C.lav, 1);
+  sparkles(fb, lt, 12, cy, 192, 40, 6, C.lime, 9);
+  const hd = 'CLAUDE WRAPPED ' + (d.year || 2026), hs = fit(hd, 'D', 176, 2);
+  drawText(fb, hd, W / 2, cy + 10, { font: 'D', s: hs, al: 'c', col: gradY([C.coral2, C.lime], glyphs(hd, 'D')), ext: 1, extc: th.bg[3], fx: FX.assemble(lt, .3, .6, 60, 61, .2) });
+  const cells = [['PROMPTS', fmt(t.prompts)], ['STATUS', STATUS_NAME[d.status.key] || '?'], ['PROMPT AGE', String(d.age.value)], ['TOP GENRE', UP((d.genres || [])[0]?.name || '-')], ['PEAK HOUR', hourStr(d.peak_hour)], ['TWIN CODE', tw0.code || '-']];
+  cells.forEach(([k, v], i) => {
+    const cx = 18 + (i % 2) * 92, yy = cy + 34 + Math.floor(i / 2) * 50, t0 = .6 + i * .22; if (lt < t0) return;
+    fb.chamfer(cx, yy, 88, 44, hex('22152e'));
+    drawText(fb, k, cx + 6, yy + 6, { font: 'S', col: C.lav, fx: FX.rise(lt, t0, .3, .01, 8) });
+    const s = fit(v, 'D', 78, 3), vv = v.length > 12 ? v.split(' ') : [v];
+    if (vv.length > 1 && s < 2) vv.forEach((w, k2) => drawText(fb, w, cx + 6, yy + 18 + k2 * 10, { font: 'S', col: C.white, fx: FX.pop(lt, t0 + .1) }));
+    else if (s >= 1.25) drawText(fb, v, cx + 6, yy + 20, { font: 'D', s, col: i === 0 || i === 5 ? C.lime : C.white, fx: FX.pop(lt, t0 + .1) });
+    else drawText(fb, v, cx + 6, yy + 20, { font: 'T', s: fit(v, 'T', 78, 2), col: i === 0 || i === 5 ? C.lime : C.white, fx: FX.pop(lt, t0 + .1) });
+  });
+  const cp = (d.catchphrases || [])[0];
+  if (lt > 2.2) drawText(fb, cp ? `catchphrase: '${cp.p}'` : `${fmt(t.days)} days. ${fmt(t.hours)} hours. no regrets.`, W / 2, cy + 196, { font: 'T', al: 'c', col: C.white, fx: FX.type(lt, 2.2, 40) });
+  if (lt > 2.6) drawText(fb, 'GET YOURS: PIXEL-WRAPPED SKILL', W / 2, cy + 214, { font: 'S', al: 'c', col: C.dim, fx: FX.type(lt, 2.6, 40) });
+  if (lt > 3.2) { scrim(fb, 10, 276, 196, 36, C.ink, .8); paraT(fb, 'see you in ' + ((d.year || 2026) + 1) + '.', W / 2, 282, 190, lt, 3.2, { al: 'c', s: 2, col: C.white, cps: 24 }); paraT(fb, "(claude won't remember. you will.)", W / 2, 300, 190, lt, 4.2, { al: 'c', col: C.lav, cps: 36 }); }
+  g.crt = prog(lt, D - .95, .85);
+} });
+
+// ---------- engine ----------
+const DATA = /*__WRAPPED_DATA__*/null;
+const QS = new URLSearchParams(location.search);
+const RENDER = QS.has('render');
+const OPT_KEY = 'claude-wrapped-opts-v1';
+let OPTS = { bars: true, grain: true, crt: false, speed: 1, music: false, slides: null };
+try { const s = JSON.parse(localStorage.getItem(OPT_KEY) || 'null'); if (s) OPTS = Object.assign(OPTS, s); } catch (e) {}
+const saveOpts = () => { try { localStorage.setItem(OPT_KEY, JSON.stringify(OPTS)); } catch (e) {} };
+if (QS.get('slides')) OPTS.slides = QS.get('slides').split(',');
+if (RENDER) { OPTS.music = false; OPTS.speed = 1; if (QS.has('nobars')) OPTS.bars = false; }
+
+const AVAIL = SLIDES.filter(s => { try { return !s.when || s.when(DATA); } catch (e) { return false; } });
+let PL = [], starts = [], total = 0;
+function buildPlaylist() {
+  PL = AVAIL.filter(s => !OPTS.slides || OPTS.slides.includes(s.id));
+  if (!PL.length) PL = AVAIL.slice();
+  starts = []; total = 0; for (const s of PL) { starts.push(total); total += s.dur; }
+}
+buildPlaylist();
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+cv.width = W * SCALE; cv.height = H * SCALE; ctx.imageSmoothingEnabled = false;
+const small = document.createElement('canvas'); small.width = FW; small.height = FH; const sctx = small.getContext('2d');
+const fbA = new FB(), fbB = new FB(), fbO = new FB(), fbT = new FB();
+let interactive = !RENDER;
+
+function renderSlide(idx, lt, T) {
+  const sl = PL[idx], th = THEMES[sl.theme] || THEMES.clay, bi = beatInfo(T);
+  const g = { fb: fbT, lt, D: sl.dur, d: DATA, th, kick: bi.kick, beat: bi.beat, T, sh: [0, 0], glitch: 0, rgb: 0, flash: 0, flashCol: C.white, crt: 0, interactive };
+  fbT.clip = null;
+  try { sl.draw(g); } catch (e) { console.error('slide', sl.id, e); fbT.clear(C.char); drawText(fbT, 'slide error: ' + sl.id, 10, 100, { font: 'T', col: C.coral }); }
+  fbT.clip = null;
+  if (g.glitch > 0) glitchRows(fbT, g.glitch, Math.floor(T * 24) + idx * 31);
+  if (g.rgb) rgbSplit(fbT, g.rgb);
+  if (g.flash > 0) fbT.blend(0, 0, W, H, g.flashCol, g.flash);
+  if (g.crt > 0) crtOff(fbT, g.crt);
+  return g;
+}
+function locate(T) { let i = 0; while (i < PL.length - 1 && T >= starts[i + 1]) i++; return i; }
+let curIdx = 0;
+function drawFrame(i, lt, Tb, from, hint) {
+  curIdx = i;
+  const gB = renderSlide(i, lt, Tb); shiftFB(fbB, fbT, gB.sh[0], gB.sh[1]);
+  if (from && lt < TR) {
+    const gA = renderSlide(from.i, from.lt0 + lt, Tb); shiftFB(fbA, fbT, gA.sh[0], gA.sh[1]);
+    transition(fbO, fbA, fbB, E.ioC(lt / TR), PL[i].tin || 'dither', i);
+  } else fbO.copy(fbB);
+  if (OPTS.bars) {
+    const n = PL.length, gap = 1, sw = (W - 8 - (n - 1) * gap) / n;
+    for (let k = 0; k < n; k++) {
+      const x0 = Math.round(4 + k * (sw + gap)), x1 = Math.round(4 + k * (sw + gap) + sw), f = k < i ? 1 : k > i ? 0 : clamp(lt / PL[i].dur);
+      const xf = Math.round(x0 + (x1 - x0) * f);
+      for (let yy = 6; yy < 8; yy++) for (let x = x0 * R; x < x1 * R; x++) { const q = yy * FW + x; fbO.d[q] = x < xf * R ? C.white : mix(fbO.d[q], C.white, .35); }
+    }
+  }
+  if (hint) { // waiting for a tap: pulsing chevrons, bottom right (never recorded)
+    const t = Tb % 1.2, tx = i === PL.length - 1 ? 'TAP TO REPLAY' : 'TAP';
+    scrim(fbO, W - 24 - tw(tx, 'S') - 14, H - 34, tw(tx, 'S') + 32, 18, C.ink, .7);
+    drawText(fbO, tx, W - 30, H - 28, { font: 'S', al: 'r', col: C.white });
+    for (let k = 0; k < 3; k++) { const on = Math.floor(t / .2) % 3 === k, x = W - 26 + k * 4; drawText(fbO, '>', x, H - 28, { font: 'S', col: on ? C.lime : C.grey }); }
+  }
+  if (OPTS.grain) grain(fbO, Math.floor(Tb * 24));
+  sctx.putImageData(fbO.img, 0, 0);
+  ctx.drawImage(small, 0, 0, cv.width, cv.height);
+  if (OPTS.crt) { ctx.fillStyle = 'rgba(0,0,0,0.16)'; for (let y = 0; y < cv.height; y += SCALE) ctx.fillRect(0, y + SCALE - 1, cv.width, 1); }
+}
+// continuous timeline (video export and recording)
+function frame(T) {
+  T = Math.max(0, Math.min(total - 1e-4, T));
+  const i = locate(T), lt = T - starts[i];
+  drawFrame(i, lt, T, i > 0 ? { i: i - 1, lt0: PL[i - 1].dur } : null, false);
+}
+
+// ---------- playback ----------
+// Interactive: each story waits for a tap. Recording/export: auto-advances on the timeline.
+let T = +(QS.get('t') || 0), playing = !RENDER, last = performance.now(), recording = null;
+let ci = 0, clt = 0, Tb = 0, from = null, ending = -1;
+const music = new Music();
+const shownLt = () => { const D = PL[ci].dur; if (ending >= 0) return D - 1 + ending; return ci === PL.length - 1 ? Math.min(clt, D - 1) : clt; };
+function go(i) { from = { i: ci, lt0: shownLt() }; ci = i; clt = 0; ending = -1; }
+function next() { if (ending >= 0) return; if (ci < PL.length - 1) go(ci + 1); else ending = 0; playing = true; }
+function prev() { if (ending >= 0) return; if (ci === 0) { from = null; clt = 0; } else go(ci - 1); playing = true; }
+function restart() { ci = 0; clt = 0; from = null; ending = -1; playing = true; }
+function togglePlay() { playing = !playing; if (music.on && music.ctx) playing ? music.ctx.resume() : music.ctx.suspend(); hud('play'); }
+function toggleMusic() { OPTS.music = !OPTS.music; saveOpts(); if (OPTS.music) music.start(Tb, OPTS.speed, 1e9); else music.stop(); hud('music'); }
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (recording) {
+    if (playing) { T += dt; if (T >= total) { T = total - 1e-4; finishRecording(); } }
+    frame(T);
+  } else {
+    if (playing) { const st = dt * OPTS.speed; clt += st; Tb += st; if (ending >= 0) { ending += st; if (ending >= 1) restart(); } }
+    drawFrame(ci, shownLt(), Tb, from && clt < TR ? from : null, interactive && ending < 0 && clt > PL[ci].dur);
+  }
+  requestAnimationFrame(loop);
+}
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
+function savePNG() { cv.toBlob(b => download(b, `claude-wrapped-${DATA.year}-${PL[curIdx].id}.png`), 'image/png'); flashMsg('Saved this slide as a PNG'); }
+function pickMime() { const c = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']; for (const m of c) if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m; return ''; }
+function startRecording() {
+  if (recording) return; if (!window.MediaRecorder || !cv.captureStream) { flashMsg("This browser can't record. Try desktop Chrome."); return; }
+  const stream = cv.captureStream(30);
+  if (OPTS.music) { music.recordStream().getAudioTracks().forEach(t => stream.addTrack(t)); }
+  const mime = pickMime(), chunks = [];
+  const rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 14e6 } : undefined);
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = () => { const type = rec.mimeType || mime || 'video/webm'; download(new Blob(chunks, { type }), `claude-wrapped-${DATA.year}.${type.includes('mp4') ? 'mp4' : 'webm'}`); recording = null; interactive = true; document.body.classList.remove('rec'); flashMsg('Saved. ' + (type.includes('mp4') ? '' : 'Instagram wants MP4: convert the WebM first.')); };
+  recording = rec; interactive = false; document.body.classList.add('rec');
+  T = 0; playing = true; if (OPTS.music) music.start(0, 1, total);
+  rec.start(250);
+}
+function finishRecording() { const r = recording; if (!r) return; setTimeout(() => { r.stop(); music.stop(); restart(); if (OPTS.music) music.start(Tb, OPTS.speed, 1e9); }, 400); }
+
+// ---------- UI ----------
+const hudEl = document.getElementById('hud'), msgEl = document.getElementById('msg'), optEl = document.getElementById('opts');
+let hudTimer = null;
+function hud() { document.body.classList.add('show'); clearTimeout(hudTimer); hudTimer = setTimeout(() => document.body.classList.remove('show'), 3200); document.getElementById('b-play').textContent = playing ? 'pause' : 'play'; document.getElementById('b-music').textContent = OPTS.music ? 'music on' : 'music off'; }
+function flashMsg(t) { msgEl.textContent = t; msgEl.classList.add('on'); clearTimeout(msgEl._t); msgEl._t = setTimeout(() => msgEl.classList.remove('on'), 2600); }
+function buildOptions() {
+  const list = document.getElementById('o-list'); list.innerHTML = '';
+  for (const s of AVAIL) {
+    const id = 'o-' + s.id, row = document.createElement('label'); row.className = 'row';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = id; cb.checked = !OPTS.slides || OPTS.slides.includes(s.id); cb.dataset.id = s.id;
+    const sp = document.createElement('span'); sp.textContent = s.name + (s.reel ? '' : ''); const du = document.createElement('em'); du.textContent = s.dur.toFixed(1) + 's';
+    row.append(cb, sp, du); list.appendChild(row);
+  }
+  ['bars', 'grain', 'crt'].forEach(k => document.getElementById('o-' + k).checked = !!OPTS[k]);
+  document.getElementById('o-speed').value = String(OPTS.speed);
+  updTotal();
+}
+function updTotal() { const ids = [...document.querySelectorAll('#o-list input:checked')].map(c => c.dataset.id); const tt = AVAIL.filter(s => ids.includes(s.id)).reduce((a, s) => a + s.dur, 0); document.getElementById('o-total').textContent = ids.length + ' slides · ' + Math.round(tt) + 's'; }
+function applyOptions() {
+  const ids = [...document.querySelectorAll('#o-list input:checked')].map(c => c.dataset.id);
+  OPTS.slides = ids.length === AVAIL.length ? null : ids;
+  ['bars', 'grain', 'crt'].forEach(k => OPTS[k] = document.getElementById('o-' + k).checked);
+  OPTS.speed = +document.getElementById('o-speed').value || 1; saveOpts(); buildPlaylist(); restart(); optEl.classList.remove('on');
+}
+function preset(kind) { document.querySelectorAll('#o-list input').forEach(c => { const s = AVAIL.find(x => x.id === c.dataset.id); c.checked = kind === 'all' ? true : !!s.reel; }); updTotal(); }
+
+const FRAMED = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+if (!RENDER) {
+  if (FRAMED) { ['b-save', 'b-rec'].forEach(id => document.getElementById(id).remove()); document.getElementById('keys').textContent = '← → · space pause · m music · o options' + (DATA.demo ? ' · demo data' : ''); }
+  else if (DATA.demo) document.getElementById('keys').textContent += ' · demo data';
+  document.getElementById('o-list').addEventListener('change', updTotal);
+  document.getElementById('o-apply').onclick = applyOptions;
+  document.getElementById('o-close').onclick = () => optEl.classList.remove('on');
+  document.getElementById('o-all').onclick = () => preset('all');
+  document.getElementById('o-reel').onclick = () => preset('reel');
+  const B = (id, f) => document.getElementById(id).addEventListener('click', e => { e.stopPropagation(); f(); hud(); });
+  B('b-play', togglePlay); B('b-music', toggleMusic); if (!FRAMED) { B('b-save', savePNG); B('b-rec', startRecording); } B('b-opts', () => { buildOptions(); optEl.classList.add('on'); playing = false; });
+  let holdTimer = null, holding = false, wasPlaying = false, downAt = null;
+  const release = () => { clearTimeout(holdTimer); if (holding) { holding = false; playing = wasPlaying; if (music.on && music.ctx) music.ctx.resume(); document.body.classList.remove('held'); return true; } return false; };
+  cv.addEventListener('pointerdown', e => { if (recording) return; downAt = [e.clientX, e.clientY]; clearTimeout(holdTimer); holdTimer = setTimeout(() => { holding = true; wasPlaying = playing; playing = false; if (music.on && music.ctx) music.ctx.suspend(); document.body.classList.add('held'); }, 200); });
+  cv.addEventListener('pointerup', e => { if (recording) return; if (release() || !downAt) { downAt = null; return; } downAt = null; const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width; if (x < .3) prev(); else next(); hud(); });
+  ['pointercancel', 'pointerleave'].forEach(ev => cv.addEventListener(ev, () => { release(); downAt = null; }));
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  window.addEventListener('keydown', e => {
+    if (optEl.classList.contains('on') || recording) return;
+    const k = e.key.toLowerCase();
+    if (k === 'arrowright') next(); else if (k === 'arrowleft') prev(); else if (k === ' ') { e.preventDefault(); togglePlay(); }
+    else if (k === 'm') toggleMusic(); else if (k === 's' && !FRAMED) savePNG(); else if (k === 'r' && !FRAMED) startRecording(); else if (k === 'o') { buildOptions(); optEl.classList.add('on'); playing = false; }
+    else return; hud();
+  });
+  document.addEventListener('pointermove', () => { if (!holding) hud(); });
+  hud(); requestAnimationFrame(loop);
+} else { document.body.classList.add('render'); frame(T); }
+if (!RENDER && QS.get('slide')) { const k = PL.findIndex(s => s.id === QS.get('slide')); if (k >= 0) ci = k; }
+
+window.CW = { get total() { return total; }, slides: () => PL.map((s, i) => ({ id: s.id, start: starts[i], dur: s.dur })), renderAt: t => frame(t), small: t => { frame(t); return small.toDataURL('image/png'); }, wav: sr => renderAudioWav(total, sr || 32000) };
+
+</script>
+</body>
+</html>
